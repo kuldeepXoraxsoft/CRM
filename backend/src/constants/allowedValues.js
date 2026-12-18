@@ -24,6 +24,6 @@ export const AGREEMENT_STATUSES = ["Not Sent", "Sent", "Signed", "Not Required"]
 
 export const PAYMENT_TYPES = ["Prepay", "Postpay"];
 
-export const TODO_PRIORITIES = ["High", "Medium", "Low"];
+export const TASK_PRIORITIES = ["High", "Medium", "Low"];
 
-export const TODO_STATUSES = ["Pending", "In Progress", "Completed"];
+export const TASK_STATUSES = ["Pending", "In Progress", "Completed"];

@@ -180,3 +180,29 @@ export async function buildMeetingScopeWhere(currentUser) {
     ],
   };
 }
+
+/**
+ * Users whose tasks the current user may see - drives the task summary on the
+ * dashboard. Mirrors buildTaskScopeWhere (same people, expressed as a User filter).
+ */
+export async function buildTaskUserScopeWhere(currentUser) {
+  const activeStaff = { status: "Active", role: { not: "superAdmin" } };
+
+  if (currentUser.role === "superAdmin") return activeStaff;
+
+  if (!currentUser.departmentId) return { id: "__NO_USER__" };
+
+  if (currentUser.role === "admin") {
+    return { ...activeStaff, departmentId: currentUser.departmentId };
+  }
+
+  if (currentUser.role === "manager") {
+    return {
+      ...activeStaff,
+      departmentId: currentUser.departmentId,
+      OR: [{ id: currentUser.id }, { managerId: currentUser.id }],
+    };
+  }
+
+  return { ...activeStaff, id: currentUser.id };
+}

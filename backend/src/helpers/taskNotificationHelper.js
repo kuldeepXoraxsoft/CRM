@@ -1,65 +1,35 @@
 import prisma from "../config/db.js";
 import { notifyMany } from "../services/notificationService.js";
 
+/**
+ * Notifies the people involved in a task: the assignee, whoever created /
+ * assigned it, and the assignee's direct manager. The actor is never notified
+ * about their own action. (Department-wide broadcasts were dropped - with
+ * employees now creating their own tasks they would be pure noise.)
+ */
 export async function notifyTaskStakeholders({
   task,
   actor,
   type,
   title,
   message,
+  extraUserIds = [],
 }) {
-  const recipientIds = new Set();
+  const recipientIds = new Set(extraUserIds);
 
-  // Assignee
+  if (task.assigneeId) recipientIds.add(task.assigneeId);
+  if (task.assignedById) recipientIds.add(task.assignedById);
+
   if (task.assigneeId) {
-    recipientIds.add(task.assigneeId);
-  }
-
-  // Person who assigned the task
-  if (task.assignedById) {
-    recipientIds.add(task.assignedById);
-  }
-
-  // Get assignee department
-  let departmentId = null;
-
-  if (task.assignee?.departmentId) {
-    departmentId = task.assignee.departmentId;
-  } else if (task.assigneeId) {
     const assignee = await prisma.user.findUnique({
       where: { id: task.assigneeId },
-      select: {
-        departmentId: true,
-      },
+      select: { managerId: true },
     });
 
-    departmentId = assignee?.departmentId;
+    if (assignee?.managerId) recipientIds.add(assignee.managerId);
   }
 
-  // Department managers + admins
-  if (departmentId) {
-    const departmentUsers = await prisma.user.findMany({
-      where: {
-        departmentId,
-        status: "Active",
-        role: {
-          in: ["manager", "admin"],
-        },
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    departmentUsers.forEach((user) => {
-      recipientIds.add(user.id);
-    });
-  }
-
-  // Don't notify actor
-  if (actor?.id) {
-    recipientIds.delete(actor.id);
-  }
+  if (actor?.id) recipientIds.delete(actor.id);
 
   await notifyMany({
     userIds: [...recipientIds],

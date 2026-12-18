@@ -35,14 +35,14 @@ export const ACCOUNT_TABLE_COLUMNS = [
   { key: "cyvoraAM", label: "Company AM" },
   { key: "clientAM", label: "Client AM" },
   { key: "status", label: "Status" },
-  { key: "traffic", label: "Traffic" },
+  // { key: "traffic", label: "Traffic" },
   { key: "followUpDate", label: "Follow-up Date" },
   { key: "agreementStatus", label: "Agreement Status" },
-  { key: "payment", label: "Payment" },
-  { key: "creditLimit", label: "Credit Limit" },
-  { key: "phoneNumber", label: "Phone Number" },
-  { key: "email", label: "Email" },
-  { key: "documents", label: "Documents"}
+  // { key: "payment", label: "Payment" },
+  // { key: "creditLimit", label: "Credit Limit" },
+  // { key: "phoneNumber", label: "Phone Number" },
+  // { key: "email", label: "Email" },
+  // { key: "documents", label: "Documents"}
 ];
 
 /* -----------------------------

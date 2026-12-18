@@ -4,6 +4,7 @@ import {
   ChevronDown,
   LogOut,
   Key,
+  Clock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 // import { DarkMode, LightMode } from "@mui/icons-material";
@@ -32,6 +33,17 @@ export default function Navbar({ onMenuClick }) {
     target: null,
   });
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+
+  
+const [currentTime, setCurrentTime] = useState(new Date());
+
+useEffect(() => {
+  const timer = setInterval(() => {
+    setCurrentTime(new Date());
+  }, 1000);
+
+  return () => clearInterval(timer);
+}, []);
 
   useEffect(() => {
     function handleClick(event) {
@@ -114,9 +126,36 @@ export default function Navbar({ onMenuClick }) {
     {isDark ? <LightMode /> : <DarkMode />}
   </IconButton>
 </Tooltip> */}
+  
+{/* Live Date & Clock */}
+<div className="hidden sm:flex items-center gap-2 rounded-lg border border-border bg-canvas px-3 py-1.5">
+  <Clock size={18} className="text-ink-muted" />
 
-        {/* Notifications */}
-        <NotificationBell />
+  <div className="flex flex-col">
+    <span className="text-xs font-medium text-ink-muted">
+      {currentTime.toLocaleDateString("en-IN", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      })}
+    </span>
+
+    <span className="text-sm font-semibold tabular-nums text-ink">
+      {currentTime.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Kolkata",
+      })}
+    </span>
+  </div>
+</div>
+
+{/* Notifications */}
+<NotificationBell />
 
         {/* Profile */}
         <div
@@ -166,37 +205,6 @@ export default function Navbar({ onMenuClick }) {
                   {currentUser.role}
                 </p>
               </div>
-
-              {/* Profile */}
-              {/* <button
-                type="button"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  navigate("/profile");
-                }}
-                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-canvas"
-              >
-                <UserCircle
-                  size={16}
-                  className="text-ink-faint"
-                />
-
-                Your Profile
-              </button> */}
-
-              {/* Settings */}
-              {/* <button
-                type="button"
-                onClick={goToSettings}
-                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-canvas"
-              >
-                <Settings
-                  size={16}
-                  className="text-ink-faint"
-                />
-
-                Settings
-              </button> */}
 
               {/* Change Password */}
               <button

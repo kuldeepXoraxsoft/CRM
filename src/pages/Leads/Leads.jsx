@@ -6,6 +6,7 @@ import {
   Pencil,
   Trash2,
   CalendarClock,
+  ClipboardList,
   FileText,
 } from "lucide-react";
 
@@ -15,6 +16,7 @@ import FollowUpModal from "../../components/FollowUpModal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 
 import LeadModal from "./LeadModal";
+import LeadTimelineModal from "./LeadTimelineModal";
 import BulkUploadModal from "./BulkUploadModal/BulkUploadModal";
 
 import {
@@ -69,6 +71,9 @@ export default function Leads() {
 
   const [isFollowUpModalOpen, setFollowUpModalOpen] = useState(false);
   const [followUpTarget, setFollowUpTarget] = useState(null);
+
+  // Task timeline for one lead
+  const [timelineLead, setTimelineLead] = useState(null);
 
   /* -----------------------------
       CONFIRM DIALOG
@@ -505,7 +510,7 @@ export default function Leads() {
                     />
                   </Button>
                 )}
-                 <Button
+                 {/* <Button
                   variant="ghost"
                   size="sm"
                   title="Update Follow-up"
@@ -514,7 +519,7 @@ export default function Leads() {
                   }
                 >
                   <FileText color="gray" size={16} />
-                </Button>
+                </Button> */}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -524,6 +529,17 @@ export default function Leads() {
                   }
                 >
                   <CalendarClock color="gray" size={16} />
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title="Tasks & Timeline"
+                  onClick={() =>
+                    setTimelineLead(row)
+                  }
+                >
+                  <ClipboardList color="gray" size={16} />
                 </Button>
 
                 <Button
@@ -583,6 +599,12 @@ export default function Leads() {
         onClose={closeFollowUpModal}
         entity={followUpTarget}
         onSave={handleSaveFollowUp}
+      />
+
+      <LeadTimelineModal
+        isOpen={Boolean(timelineLead)}
+        onClose={() => setTimelineLead(null)}
+        lead={timelineLead}
       />
 
       <ConfirmDialog

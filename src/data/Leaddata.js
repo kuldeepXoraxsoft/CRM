@@ -61,16 +61,16 @@ export const LEAD_TABLE_COLUMNS = [
   { key: "cyvoraAM", label: "Company AM" },
   { key: "clientAM", label: "Client AM" },
   { key: "status", label: "Status" },
-  { key: "traffic", label: "Traffic" },
+  // { key: "traffic", label: "Traffic" },
   { key: "dateAdded", label: "Date Added" },
   { key: "followUpDate", label: "Follow-up Date" },
-  { key: "nextStep", label: "Next Step" },
+  // { key: "nextStep", label: "Next Step" },
   { key: "agreementStatus", label: "Agreement Status" },
-  { key: "payment", label: "Payment" },
-  { key: "creditLimit", label: "Credit Limit" },
+  // { key: "payment", label: "Payment" },
+  // { key: "creditLimit", label: "Credit Limit" },
   { key: "leadSource", label: "Lead Source" },
-  { key: "phoneNumber", label: "Phone Number" },
-  { key: "email", label: "Email" },
+  // { key: "phoneNumber", label: "Phone Number" },
+  // { key: "email", label: "Email" },
 ];
 
 /* -----------------------------

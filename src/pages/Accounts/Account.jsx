@@ -6,6 +6,7 @@ import {
   Trash2,
   CalendarClock,
   Link,
+  Eye,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -441,10 +442,10 @@ export default function Account() {
                   size="sm"
                   title="Documents"
                  onClick={() => {
-                    navigate(`/accounts/${row.id}?tab=documents`);
+                    navigate(`/accounts/${row.id}?tab=timeline`);
             }}
                 >
-                  <FileText color="gray" size={16} />
+                  <Eye color="gray" size={16} />
                 </Button>
                 <Button
                   variant="ghost"

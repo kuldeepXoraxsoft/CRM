@@ -1,4 +1,4 @@
-import { ClipboardList, ListChecks, PhoneCall, Video } from "lucide-react";
+import { ClipboardList, PhoneCall, Video } from "lucide-react";
 
 export const WEEK_STARTS_ON = 0; // 0 = Sunday, 1 = Monday
 
@@ -14,20 +14,12 @@ export const EVENT_TYPES = {
     bar: "bg-primary-500",
   },
   task: {
-    label: "Assigned tasks",
+    label: "Tasks",
     singular: "Task",
     icon: ClipboardList,
     dot: "bg-warning-500",
     pill: "border-warning-500 bg-warning-50 text-warning-600",
     bar: "bg-warning-500",
-  },
-  todo: {
-    label: "My to-dos",
-    singular: "To-do",
-    icon: ListChecks,
-    dot: "bg-ink-faint",
-    pill: "border-ink-faint bg-canvas text-ink-muted",
-    bar: "bg-ink-faint",
   },
   followup: {
     label: "Follow-ups",
@@ -47,9 +39,7 @@ export function getEventPath(event) {
     case "meeting":
       return "/meetings";
     case "task":
-      return "/tasks?tab=assigned";
-    case "todo":
-      return "/tasks?tab=todo";
+      return "/tasks";
     case "followup":
       return `/${event.ref.entityType}s/${event.ref.id}?tab=follow-ups`;
     default:

@@ -9,7 +9,6 @@ import userRoutes from "./routes/userRoutes.js";
 import teamRoutes from "./routes/teamRoutes.js";
 import leadRoutes from "./routes/leadRoutes.js";
 import accountRoutes from "./routes/accountRoutes.js";
-import todoRoutes from "./routes/todoRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
@@ -33,15 +32,13 @@ app.use("/api/users", userRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/leads", leadRoutes);
 app.use("/api/accounts", accountRoutes);
-app.use("/api/todos", todoRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/activity", activityRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/management", managementRoutes);
 app.use("/api/meetings", meetingRoutes);
 app.use("/api/tickets", ticketRoutes);
-app.use ("/api/calendar",calendarRoutes)
-app.use
+app.use("/api/calendar", calendarRoutes);
 
 app.use((req, res) => res.status(404).json({ message: "Route not found." }));
 app.use(errorHandler);

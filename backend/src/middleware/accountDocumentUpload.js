@@ -1,12 +1,11 @@
-
 import multer from "multer";
 import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.resolve(
   currentDir,
   "../../private-uploads/account-documents"

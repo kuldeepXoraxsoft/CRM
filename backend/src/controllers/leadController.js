@@ -8,9 +8,17 @@ import { notifyLeadStakeholders } from "../helpers/leadNotificationHelper.js";
 import { notifyMany } from "../services/notificationService.js";
 import { getDepartmentStakeholderIds } from "../helpers/notificationScopeHelper.js";
 import { getPagination } from "../utils/pagination.js";
+// import { removeFiles } from "../services/documentStorage.js";
 
 
 const LEAD_INCLUDE = {
+  _count: {
+    select: { 
+      // documents: true, 
+      followUpHistory: true
+     },
+  },
+
   cyvoraAM: {
     select: {
       id: true,
@@ -412,11 +420,19 @@ export const deleteLead = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Lead not found.");
   }
 
+  // Documents are cascade-deleted in the DB; remove their files from disk too
+  // const storedFiles = await prisma.document.findMany({
+  //   where: { leadId: existing.id },
+  //   select: { storageKey: true },
+  // });
+
   await prisma.lead.delete({
     where: {
       id: existing.id,
     },
   });
+
+  // await removeFiles(storedFiles.map((file) => file.storageKey));
 
   await logActivity(
     req.user.id,
@@ -466,6 +482,7 @@ export const updateLeadFollowUp = asyncHandler(async (req, res) => {
         previousDate: lead.followUpDate,      
         newDate: parsedDate,                 
         remark: remark.trim(),
+        createdById: req.user.id,
       },
     });
 
@@ -572,6 +589,20 @@ export const convertLeadToAccount = asyncHandler(async (req, res) => {
         convertedAt: new Date(),
       },
     });
+
+    // The lead is deleted below, so everything attached to it moves onto the
+    // new account FIRST. Follow-ups and documents would otherwise be
+    // cascade-deleted; meetings and tickets would be left linked to nothing.
+    const moveToAccount = {
+      where: { leadId: lead.id },
+      data: { leadId: null, accountId: created.id },
+    };
+
+    await tx.followUpEntry.updateMany(moveToAccount);
+    // await tx.document.updateMany(moveToAccount);
+    await tx.meeting.updateMany(moveToAccount);
+    await tx.ticket.updateMany(moveToAccount);
+    await tx.assignedTask.updateMany(moveToAccount);
 
     await tx.lead.delete({
       where: {

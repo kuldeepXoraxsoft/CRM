@@ -21,7 +21,7 @@ async function getEmailBranding() {
   const branding = await getBranding();
 
   const brandName =
-    branding.companyName || process.env.MAIL_BRAND_NAME || "CRM";
+    branding.companyName || "CRM";
 
   let logoUrl = process.env.MAIL_LOGO_URL || "";
   let attachments = [];

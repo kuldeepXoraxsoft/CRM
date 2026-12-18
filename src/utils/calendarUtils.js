@@ -80,7 +80,7 @@ export function groupEventsByDay(events) {
 export function isOverdue(event, now = new Date()) {
   if (event.done) return false;
 
-  if (event.kind === "task" || event.kind === "todo") {
+  if (event.kind === "task") {
     return getEventDayKey(event) < toDayKey(now);
   }
 

@@ -115,7 +115,6 @@ model User {
   accountsAsAM Account[] @relation("AccountCyvoraAM")
 
   // Tasks
-  todos             Todo[]
   tasksAssignedToMe AssignedTask[] @relation("TaskAssignee")
   tasksAssignedByMe AssignedTask[] @relation("TaskAssignedBy")
   taskComments      TaskComment[]
@@ -344,6 +343,7 @@ model Lead {
   convertedToAccount Account?
   meetings           Meeting[]
   tickets            Ticket[]
+  tasks              AssignedTask[]
 
   @@index([departmentId])
   @@index([cyvoraAMId])
@@ -402,6 +402,7 @@ model Account {
   meetings        Meeting[]
   tickets         Ticket[]
   documents       AccountDocument[]
+  tasks           AssignedTask[]
 
   @@index([departmentId])
   @@index([cyvoraAMId])
@@ -430,34 +431,17 @@ model FollowUpEntry {
 }
 
 // -----------------------------
-// TODO
-// -----------------------------
-
-model Todo {
-  id String @id @default(cuid())
-
-  title    String
-  dueDate  DateTime?
-  priority String    @default("Medium")
-  status   String    @default("Pending")
-  notes    String?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-// -----------------------------
-// ASSIGNED TASKS
+// TASKS
+// One model for everything: a task assigned by a manager, or one an employee
+// created for themselves (assigneeId === assignedById). A task is optionally
+// linked to ONE account OR ONE lead; with neither it is a "general" task.
 // -----------------------------
 
 model AssignedTask {
   id String @id @default(cuid())
 
-  title        String
-  managerNotes String?
+  title       String
+  description String?
 
   priority String    @default("Medium")
   status   String    @default("Pending")
@@ -467,14 +451,27 @@ model AssignedTask {
   assigneeId String
   assignee   User   @relation("TaskAssignee", fields: [assigneeId], references: [id])
 
-  // Assigned by
+  // Creator (the manager who assigned it, or the assignee for a self-created task)
   assignedById String
   assignedBy   User   @relation("TaskAssignedBy", fields: [assignedById], references: [id])
+
+  // Optional CRM link (never both)
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   comments TaskComment[]
+
+  @@index([assigneeId, status])
+  @@index([assigneeId, dueDate])
+  @@index([assignedById])
+  @@index([accountId, updatedAt])
+  @@index([leadId, updatedAt])
 }
 
 // -----------------------------

@@ -10,62 +10,30 @@ export const STATUS_OPTIONS = [
   { value: "Completed", label: "Completed" },
 ];
 
-export const INITIAL_TODOS = [
-  {
-    id: 1,
-    title: "Finish quotation for Digintra",
-    dueDate: "2026-09-15",
-    priority: "High",
-    status: "Pending",
-    notes: "Send updated rates before EOD.",
-  },
-  {
-    id: 2,
-    title: "Follow up with Kite on Germany route",
-    dueDate: "2026-09-13",
-    priority: "Medium",
-    status: "In Progress",
-    notes: "",
-  },
-  {
-    id: 3,
-    title: "Update promo list on LinkedIn",
-    dueDate: "2026-09-10",
-    priority: "Low",
-    status: "Completed",
-    notes: "Posted local bypass routes.",
-  },
-];
+export const PRIORITY_VARIANT = { High: "danger", Medium: "warning", Low: "success" };
+export const STATUS_VARIANT = { Pending: "warning", "In Progress": "primary", Completed: "success" };
 
-export const INITIAL_ASSIGNED_TASKS = [
-  {
-    id: 101,
-    title: "Get CIS region routes from partners",
-    assignedBy: "Arun Arya",
-    dueDate: "2026-09-18",
-    priority: "High",
-    status: "Pending",
-    managerNotes: "Focus on Kazakhstan and Uzbekistan first.",
-    employeeUpdate: "",
-  },
-  {
-    id: 102,
-    title: "Test Uzbekistan Local Bypass route",
-    assignedBy: "Arun Arya",
-    dueDate: "2026-09-14",
-    priority: "Medium",
-    status: "In Progress",
-    managerNotes: "Use AirSpider vendor for this test.",
-    employeeUpdate: "Tested on tool, passed. Waiting on live traffic confirmation.",
-  },
-  {
-    id: 103,
-    title: "Share signed agreement with Zafta Link",
-    assignedBy: "Harshit",
-    dueDate: "2026-09-08",
-    priority: "Low",
-    status: "Completed",
-    managerNotes: "",
-    employeeUpdate: "Sent and countersigned.",
-  },
-];
+// "todo" = the assignee made it for themselves, "task" = someone else assigned it.
+export const TASK_KIND_LABEL = { todo: "Todo", task: "Task" };
+export const TASK_KIND_VARIANT = { todo: "neutral", task: "primary" };
+
+/** Account / lead the task belongs to, or null for a general task. */
+export function getTaskLink(task) {
+  if (task?.account) return { type: "account", id: task.account.id, name: task.account.customerName };
+  if (task?.lead) return { type: "lead", id: task.lead.id, name: task.lead.customerName };
+  return null;
+}
+
+export function isTaskOverdue(task) {
+  if (!task?.dueDate || task.status === "Completed") return false;
+
+  const due = String(task.dueDate).slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+  return due < today;
+}

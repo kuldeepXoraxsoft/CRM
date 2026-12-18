@@ -1,455 +1,352 @@
-import { useEffect, useState } from "react";
-import {
-  Plus,
-  ClipboardList,
-  Pencil,
-  Trash2,
-  CheckCircle2,
-  Circle,
-  Eye,
-  UserPlus,
-} from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams, Link } from "react-router-dom";
+import { Plus, ClipboardList, Users, Pencil, CheckCircle2, Circle, Building2, UserRound } from "lucide-react";
 
-import { Button, Badge } from "../../components/ui";
+import { Button, Badge, Select } from "../../components/ui";
 import DataTable from "../../components/ui/DataTable";
 import Tabs from "../../components/ui/Tabs";
-import ConfirmDialog from "../../components/ConfirmDialog";
+import useTaskModals from "../../components/tasks/useTaskModals";
 
-import TaskModal from "./TaskModal";
-import AssignedTaskModal from "./AssignedTaskModal";
-import AssignTaskModal from "./AssignTaskModal";
-
-import { todosApi } from "../../api/Todosapi";
 import { tasksApi } from "../../api/Tasksapi";
+import {
+  PRIORITY_VARIANT,
+  STATUS_VARIANT,
+  TASK_KIND_LABEL,
+  TASK_KIND_VARIANT,
+  getTaskLink,
+  isTaskOverdue,
+} from "../../data/Taskdata";
 import { toDateInputValue } from "../../utils/formateDate";
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/toastContext";
 
 import "./tasks.css";
 
-const PRIORITY_VARIANT = { High: "danger", Medium: "warning", Low: "success" };
-const STATUS_VARIANT = { Pending: "warning", "In Progress": "primary", Completed: "success" };
+const STATUS_FILTERS = [
+  { value: "", label: "All statuses" },
+  { value: "open", label: "Open (not completed)" },
+  { value: "Pending", label: "Pending" },
+  { value: "In Progress", label: "In Progress" },
+  { value: "Completed", label: "Completed" },
+];
+
+const LINK_FILTERS = [
+  { value: "", label: "All tasks" },
+  { value: "account", label: "Account tasks" },
+  { value: "lead", label: "Lead tasks" },
+  { value: "general", label: "General tasks" },
+];
+
+const DUE_FILTERS = [
+  { value: "", label: "Any due date" },
+  { value: "today", label: "Due today" },
+  { value: "overdue", label: "Overdue" },
+];
+
+const formatDate = (value) => toDateInputValue(value) || "-";
+
+function RelatedCell({ task }) {
+  const link = getTaskLink(task);
+
+  if (!link) return <span className="text-ink-faint">General</span>;
+
+  const content = (
+    <span className="inline-flex max-w-[200px] items-center gap-1.5">
+      {link.type === "account" ? <Building2 size={13} /> : <UserRound size={13} />}
+      <span className="truncate">{link.name}</span>
+    </span>
+  );
+
+  return link.type === "account" ? (
+    <Link
+      to={`/accounts/${link.id}?tab=timeline`}
+      onClick={(e) => e.stopPropagation()}
+      className="text-primary-600 hover:underline"
+    >
+      {content}
+    </Link>
+  ) : (
+    <span className="text-ink-muted">{content}</span>
+  );
+}
+
+/**
+ * One task table. `scope="mine"` lists the tasks assigned to the current user;
+ * `scope="team"` lists everything the user's role may see (manager: self +
+ * direct employees, admin: whole department).
+ */
+function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
+  const { currentUser, can } = useAuth();
+  const toast = useToast();
+
+  const [tasks, setTasks] = useState([]);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState(initialFilters.status || "");
+  const [link, setLink] = useState("");
+  const [due, setDue] = useState(initialFilters.due || "");
+  const assigneeId = initialFilters.assigneeId || "";
+
+  const [refreshKey, setRefreshKey] = useState(0);
+  const reload = useCallback(() => setRefreshKey((key) => key + 1), []);
+
+  const { openDetails, modals } = useTaskModals({ onChanged: reload });
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+
+    tasksApi
+      .list({
+        page,
+        limit,
+        search,
+        status,
+        link,
+        due,
+        assigneeId: scope === "team" ? assigneeId : "",
+        scope: scope === "mine" ? "mine" : "",
+      })
+      .then((result) => {
+        if (cancelled) return;
+        setTasks(result.data || []);
+        setPagination(result.pagination || { total: 0, totalPages: 0 });
+      })
+      .catch((err) => !cancelled && toast.error(err?.response?.data?.message || "Could not load tasks."))
+      .finally(() => !cancelled && setIsLoading(false));
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, page, limit, search, status, link, due, assigneeId, refreshKey, refreshSignal]);
+
+  async function toggleComplete(task) {
+    try {
+      await tasksApi.update(task.id, { status: task.status === "Completed" ? "Pending" : "Completed" });
+      reload();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not update the task.");
+    }
+  }
+
+  function changeFilter(setter) {
+    return (event) => {
+      setter(event.target.value);
+      setPage(1);
+    };
+  }
+
+  const columns = useMemo(
+    () => [
+      {
+        key: "complete",
+        label: "",
+        width: "36px",
+        render: (row) => {
+          const canToggle = can("ASSIGN_TASK") || row.assigneeId === currentUser?.id;
+          const done = row.status === "Completed";
+
+          return (
+            <button
+              type="button"
+              disabled={!canToggle}
+              title={done ? "Mark as pending" : "Mark as completed"}
+              className="disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleComplete(row);
+              }}
+            >
+              {done ? (
+                <CheckCircle2 size={19} className="text-success-500" />
+              ) : (
+                <Circle size={19} className="text-ink-faint hover:text-primary-500" />
+              )}
+            </button>
+          );
+        },
+      },
+      {
+        key: "title",
+        label: "Title",
+        render: (row) => (
+          <span
+            className={`block max-w-xs truncate ${
+              row.status === "Completed" ? "text-ink-faint line-through" : "text-ink"
+            }`}
+          >
+            {row.title}
+          </span>
+        ),
+      },
+      {
+        key: "taskKind",
+        label: "Type",
+        render: (row) => (
+          <Badge size="sm" variant={TASK_KIND_VARIANT[row.taskKind]}>
+            {TASK_KIND_LABEL[row.taskKind]}
+          </Badge>
+        ),
+      },
+      { key: "related", label: "Related To", render: (row) => <RelatedCell task={row} /> },
+      { key: "assignedBy", label: "Created / Assigned By", render: (row) => row.assignedBy?.name || "-" },
+      { key: "assignee", label: "Assigned To", render: (row) => row.assignee?.name || "-" },
+      {
+        key: "dueDate",
+        label: "Due Date",
+        render: (row) => (
+          <span className={isTaskOverdue(row) ? "font-semibold text-danger-600" : ""}>
+            {formatDate(row.dueDate)}
+            {isTaskOverdue(row) && " (Overdue)"}
+          </span>
+        ),
+      },
+      {
+        key: "priority",
+        label: "Priority",
+        render: (row) => <Badge variant={PRIORITY_VARIANT[row.priority]}>{row.priority}</Badge>,
+      },
+      {
+        key: "status",
+        label: "Status",
+        render: (row) => <Badge variant={STATUS_VARIANT[row.status]}>{row.status}</Badge>,
+      },
+      {
+        key: "latestUpdate",
+        label: "Latest Update",
+        render: (row) => (
+          <span className="line-clamp-1 block max-w-xs text-ink-muted">
+            {row.comments?.[0]?.text || "No updates yet"}
+          </span>
+        ),
+      },
+      { key: "createdAt", label: "Created", render: (row) => formatDate(row.createdAt) },
+      { key: "updatedAt", label: "Last Update", render: (row) => formatDate(row.updatedAt) },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [currentUser?.id],
+  );
+
+  return (
+    <section className="mt-4 rounded-lg border border-border bg-surface">
+      <div className="p-4">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Select size="sm" placeholder="" options={STATUS_FILTERS} value={status} onChange={changeFilter(setStatus)} />
+          <Select size="sm" placeholder="" options={LINK_FILTERS} value={link} onChange={changeFilter(setLink)} />
+          <Select size="sm" placeholder="" options={DUE_FILTERS} value={due} onChange={changeFilter(setDue)} />
+        </div>
+
+        <DataTable
+          columns={columns}
+          data={tasks}
+          keyField="id"
+          searchable
+          searchPlaceholder="Search by title, person, account or lead..."
+          pageSize={limit}
+          pageSizeOptions={[10, 25, 50, 100]}
+          serverPagination
+          totalItems={pagination.total}
+          currentPage={page}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setPage(1);
+          }}
+          onSearchChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          searchDebounceMs={350}
+          bodyHeight="55vh"
+          onRowClick={openDetails}
+          emptyTitle={isLoading ? "Loading..." : "No Tasks"}
+          emptyMessage={
+            isLoading ? "Fetching tasks..." : (
+              <>
+                Nothing here yet.{" "}
+                <button type="button" className="text-primary-600 hover:underline" onClick={onNewTask}>
+                  Create a task
+                </button>
+              </>
+            )
+          }
+          renderActions={(row) => (
+            <Button variant="ghost" size="sm" title="Open task" onClick={() => openDetails(row)}>
+              <Pencil size={16} />
+            </Button>
+          )}
+        />
+      </div>
+
+      {modals}
+    </section>
+  );
+}
 
 export default function Tasks() {
   const { can } = useAuth();
-
-  const [todos, setTodos] = useState([]);
-  const [assignedTasks, setAssignedTasks] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [todoPage, setTodoPage] = useState(1);
-  const [todoLimit, setTodoLimit] = useState(10);
-  const [todoSearch, setTodoSearch] = useState("");
-  const [todoPagination, setTodoPagination] = useState({ total: 0, totalPages: 0 });
-  const [taskPage, setTaskPage] = useState(1);
-  const [taskLimit, setTaskLimit] = useState(10);
-  const [taskSearch, setTaskSearch] = useState("");
-  const [taskPagination, setTaskPagination] = useState({ total: 0, totalPages: 0 });
-
-  const [isTaskModalOpen, setTaskModalOpen] = useState(false);
-  const [editingTodo, setEditingTodo] = useState(null);
-
-  const [selectedTask, setSelectedTask] = useState(null);
-  const [isAssignedModalOpen, setAssignedModalOpen] = useState(false);
-
-  const [isAssignTaskModalOpen, setAssignTaskModalOpen] = useState(false);
-
-  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, target: null });
   const [searchParams] = useSearchParams();
 
-  const activeTab = searchParams.get("tab") || "todo";
+  const isLeader = can("ASSIGN_TASK");
+  const [createKey, setCreateKey] = useState(0);
 
-  /* -----------------------------
-      SERVER-SIDE FETCH
-  ----------------------------- */
+  // Header "New Task" button: its own form instance, then bump the tables.
+  const { openCreate, modals } = useTaskModals({ onChanged: () => setCreateKey((key) => key + 1) });
 
-  useEffect(() => {
-    loadTodos();
-  }, [todoPage, todoLimit, todoSearch]);
+  const initialFilters = {
+    status: searchParams.get("status") || "",
+    due: searchParams.get("due") || "",
+    assigneeId: searchParams.get("assigneeId") || "",
+  };
 
-  useEffect(() => {
-    loadAssignedTasks();
-  }, [taskPage, taskLimit, taskSearch]);
-
-  async function loadTodos() {
-    setIsLoading(true);
-    try {
-      const result = await todosApi.list({ page: todoPage, limit: todoLimit, search: todoSearch });
-      setTodos(result.data || []);
-      setTodoPagination(result.pagination || { total: 0, totalPages: 0 });
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function loadAssignedTasks() {
-    setIsLoading(true);
-    try {
-      const result = await tasksApi.list({ page: taskPage, limit: taskLimit, search: taskSearch });
-      setAssignedTasks(result.data || []);
-      setTaskPagination(result.pagination || { total: 0, totalPages: 0 });
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  /* -----------------------------
-      TODO FUNCTIONS
-  ----------------------------- */
-
-  async function handleCreateTodo(todo) {
-    await todosApi.create(todo);
-    setTodoPage(1);
-    await loadTodos();
-  }
-
-  async function handleEditTodo(updatedTodo) {
-    const saved = await todosApi.update(updatedTodo.id, updatedTodo);
-    setTodos((prev) => prev.map((todo) => (todo.id === saved.id ? saved : todo)));
-    setEditingTodo(null);
-    await loadTodos();
-  }
-
-  async function handleDeleteTodo(id) {
-    await todosApi.remove(id);
-    await loadTodos();
-  }
-
-  async function handleToggleComplete(id) {
-    const saved = await todosApi.toggle(id);
-    setTodos((prev) => prev.map((todo) => (todo.id === saved.id ? saved : todo)));
-    await loadTodos();
-  }
-
-  /* -----------------------------
-      ASSIGNED TASK FUNCTIONS
-  ----------------------------- */
-
-  function handleUpdateAssignedTask(updatedTask) {
-    setAssignedTasks((prev) =>
-      prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
-    );
-    loadAssignedTasks();
-  }
-
-  // Manager/Admin creates + assigns a brand new task.
-  async function handleAssignTask(formData) {
-    await tasksApi.create(formData);
-    setTaskPage(1);
-    await loadAssignedTasks();
-  }
-
-  /* -----------------------------
-      OPEN MODALS
-  ----------------------------- */
-
-  function openCreateTodo() {
-    setEditingTodo(null);
-    setTaskModalOpen(true);
-  }
-
-  function openEditTodo(todo) {
-    setEditingTodo(todo);
-    setTaskModalOpen(true);
-  }
-
-  function openAssignedTask(task) {
-    setSelectedTask(task);
-    setAssignedModalOpen(true);
-  }
-
-  /* -----------------------------
-      CONFIRM DIALOG (todo delete)
-  ----------------------------- */
-
-  function requestDeleteTodo(todo) {
-    setConfirmDialog({ isOpen: true, target: todo });
-  }
-
-  function closeConfirmDialog() {
-    setConfirmDialog({ isOpen: false, target: null });
-  }
-
-  async function handleConfirmDeleteTodo() {
-    if (confirmDialog.target) {
-      await handleDeleteTodo(confirmDialog.target.id);
-    }
-    closeConfirmDialog();
-  }
-
-  /* -----------------------------
-      TABLE COLUMNS
-  ----------------------------- */
-
-  const todoColumns = [
-    {
-      key: "complete",
-      label: "",
-      width: "36px",
-      render: (row) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleToggleComplete(row.id);
-          }}
-        >
-          {row.status === "Completed" ? (
-            <CheckCircle2 size={19} className="text-success-500" />
-          ) : (
-            <Circle size={19} className="text-ink-faint hover:text-primary-500" />
-          )}
-        </button>
-      ),
-    },
-    {
-      key: "title",
-      label: "Title",
-      render: (row) => (
-        <span className={row.status === "Completed" ? "text-ink-faint line-through" : "text-ink"}>
-          {row.title}
-        </span>
-      ),
-    },
-    { key: "dueDate", label: "Due Date", render: (row) => toDateInputValue(row.dueDate) || "-" },
-    {
-      key: "priority",
-      label: "Priority",
-      render: (row) => <Badge variant={PRIORITY_VARIANT[row.priority]}>{row.priority}</Badge>,
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (row) => <Badge variant={STATUS_VARIANT[row.status]}>{row.status}</Badge>,
-    },
-    { key: "createdAt", label: "Created At", render: (row) => toDateInputValue(row.dueDate) || "-" },
-    { key: "updatedAt", label: "Last Update", render: (row) => toDateInputValue(row.dueDate) || "-" },
-    {
-      key: "notes",
-      label: "Notes",
-      render: (row) => (
-        <span className="line-clamp-1 block max-w-xs text-ink-muted">{row.notes || "—"}</span>
-      ),
-    },
-  ];
-
-  const assignedColumns = [
-    { key: "title", label: "Title" },
-    {
-      key: "assignedBy",
-      label: "Assigned By",
-      render: (row) => row.assignedBy?.name || "-",
-    },
-    {
-      key: "assignee",
-      label: "Assigned To",
-      render: (row) => row.assignee?.name || "-",
-    },
-    { key: "dueDate", label: "Due Date", render: (row) => toDateInputValue(row.dueDate) || "-" },
-    {
-      key: "priority",
-      label: "Priority",
-      render: (row) => <Badge variant={PRIORITY_VARIANT[row.priority]}>{row.priority}</Badge>,
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (row) => <Badge variant={STATUS_VARIANT[row.status]}>{row.status}</Badge>,
-    },
-        { key: "createdAt", label: "Created At", render: (row) => toDateInputValue(row.dueDate) || "-" },
-    { key: "updatedAt", label: "Last Update", render: (row) => toDateInputValue(row.dueDate) || "-" },
-    {
-      key: "latestUpdate",
-      label: "Latest Update",
-      render: (row) => {
-        const latest = row.comments?.length ? row.comments[row.comments.length - 1].text : null;
-        return (
-          <span className="line-clamp-1 block max-w-xs text-ink-muted">
-            {latest || "No updates yet"}
-          </span>
-        );
-      },
-    },
-  ];
-
-  /* -----------------------------
-      TABS
-  ----------------------------- */
+  const requestedTab = searchParams.get("tab");
+  const defaultTab = isLeader && requestedTab === "team" ? "team" : "mine";
 
   const tabs = [
     {
-      id: "todo",
-      label: "My To-do",
+      id: "mine",
+      label: "My Tasks",
       icon: ClipboardList,
-      badge: todoPagination.total,
-      content: (
-         
-      <section className="rounded-lg border border-border mt-4 bg-surface">
-          <div className="p-4">
-          <DataTable
-            columns={todoColumns}
-            data={todos}
-            keyField="id"
-            searchable
-            searchPlaceholder="Search todos..."
-            pageSize={todoLimit}
-            pageSizeOptions={[10, 25, 50, 100]}
-            serverPagination
-            totalItems={todoPagination.total}
-            currentPage={todoPage}
-            onPageChange={setTodoPage}
-            onPageSizeChange={(size) => { setTodoLimit(size); setTodoPage(1); }}
-            onSearchChange={(value) => { setTodoSearch(value); setTodoPage(1); }}
-            searchDebounceMs={350}
-            bodyHeight="50vh"
-            onRowClick={openEditTodo}
-            emptyTitle={isLoading ? "Loading..." : "No Todos"}
-            emptyMessage={
-              isLoading ? "Fetching your todos..." : 'Click "Add Todo" to create your first reminder.'
-            }
-            renderActions={(row) => (
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" title="Edit" onClick={() => openEditTodo(row)}>
-                  <Pencil size={16} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  title="Delete"
-                  onClick={() => requestDeleteTodo(row)}
-                >
-                  <Trash2 size={16} className="text-danger-500" />
-                </Button>
-              </div>
-            )}
-          />
-          </div>
-          </section>
-      ),
-    },
-    {
-      id: "assigned",
-      label: "Assigned Tasks",
-      icon: ClipboardList,
-      badge: taskPagination.total,
-      content: (
-         
-      <section className="rounded-lg border border-border mt-4 bg-surface">
-        <div className="p-4">
-          <DataTable
-            columns={assignedColumns}
-            data={assignedTasks}
-            keyField="id"
-            searchable
-            searchPlaceholder="Search assigned tasks..."
-            pageSize={taskLimit}
-            pageSizeOptions={[10, 25, 50, 100]}
-            serverPagination
-            totalItems={taskPagination.total}
-            currentPage={taskPage}
-            onPageChange={setTaskPage}
-            onPageSizeChange={(size) => { setTaskLimit(size); setTaskPage(1); }}
-            onSearchChange={(value) => { setTaskSearch(value); setTaskPage(1); }}
-            searchDebounceMs={350}
-            bodyHeight="50vh"
-            onRowClick={openAssignedTask}
-            emptyTitle={isLoading ? "Loading..." : "No Assigned Tasks"}
-            emptyMessage={
-              isLoading
-                ? "Fetching assigned tasks..."
-                : can("ASSIGN_TASK")
-                ? 'Click "Assign Task" to give someone their first task.'
-                : "Your manager hasn't assigned any tasks yet."
-            }
-            renderActions={(row) => (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => openAssignedTask(row)}
-              >
-                <Pencil size={16}/>
-              </Button>
-            )}
-          />
-          </div>
-          </section>
-      ),
+      content: <TaskTable scope="mine" refreshSignal={createKey} initialFilters={initialFilters} onNewTask={openCreate} />,
     },
   ];
+
+  if (isLeader) {
+    tabs.push({
+      id: "team",
+      label: "Team Tasks",
+      icon: Users,
+      content: <TaskTable scope="team" refreshSignal={createKey} initialFilters={initialFilters} onNewTask={openCreate} />,
+    });
+  }
 
   return (
     <div className="tasks-page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">My Tasks</h1>
+          <h1 className="page-title">Tasks</h1>
           <p className="page-subtitle">
-            Manage your personal todos and tasks assigned by your manager.
+            {isLeader
+              ? "Create tasks for yourself or assign them to your team, and follow every update."
+              : "Create tasks for yourself and track the ones your manager assigns you."}
           </p>
         </div>
 
         <div className="page-header-actions">
-          <Button
-            size="sm"
-            leftIcon={<Plus size={16} />}
-            onClick={openCreateTodo}
-          >
-            Add Todo
+          <Button size="sm" leftIcon={<Plus size={16} />} onClick={openCreate}>
+            New Task
           </Button>
-
-          {can("ASSIGN_TASK") && (
-            <Button
-              size="sm"
-              leftIcon={<UserPlus size={16} />}
-              onClick={() => setAssignTaskModalOpen(true)}
-            >
-              Assign Task
-            </Button>
-          )}
         </div>
       </div>
 
-     <Tabs
-      tabs={tabs}
-      defaultTabId={activeTab}
-    />
+      <Tabs tabs={tabs} defaultTabId={defaultTab} />
 
-      <TaskModal
-        isOpen={isTaskModalOpen}
-        onClose={() => {
-          setTaskModalOpen(false);
-          setEditingTodo(null);
-        }}
-        mode={editingTodo ? "edit" : "create"}
-        todo={editingTodo}
-        onSave={editingTodo ? handleEditTodo : handleCreateTodo}
-      />
-
-      <AssignedTaskModal
-        isOpen={isAssignedModalOpen}
-        onClose={() => {
-          setAssignedModalOpen(false);
-          setSelectedTask(null);
-        }}
-        task={selectedTask}
-        onSave={handleUpdateAssignedTask}
-      />
-
-      {can("ASSIGN_TASK") && (
-        <AssignTaskModal
-          isOpen={isAssignTaskModalOpen}
-          onClose={() => setAssignTaskModalOpen(false)}
-          onSave={handleAssignTask}
-        />
-      )}
-
-      <ConfirmDialog
-        isOpen={confirmDialog.isOpen}
-        onClose={closeConfirmDialog}
-        onConfirm={handleConfirmDeleteTodo}
-        variant="danger"
-        title="Delete this todo?"
-        message={`"${confirmDialog.target?.title}" will be permanently removed. This can't be undone.`}
-        confirmLabel="Delete"
-      />
+      {modals}
     </div>
   );
 }

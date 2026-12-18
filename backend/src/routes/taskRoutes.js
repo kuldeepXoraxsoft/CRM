@@ -3,23 +3,30 @@ import { Router } from "express";
 import { authenticate } from "../middleware/auth.js";
 import { authorize } from "../middleware/permissions.js";
 import {
-  listAssignedTasks,
-  createAssignedTask,
-  updateTaskStatus,
-  reassignTask,
+  listTasks,
+  getTask,
+  createTask,
+  updateTask,
   addTaskComment,
-  deleteAssignedTask,
+  deleteTask,
+  getEntityTimeline,
+  getTaskSummary,
 } from "../controllers/taskController.js";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.get("/", listAssignedTasks);
-router.post("/", authorize("ASSIGN_TASK"), createAssignedTask);
-router.patch("/:id/status", updateTaskStatus);
-router.patch("/:id/reassign", authorize("REASSIGN_TASK"), reassignTask);
+// Fixed paths first, so "/:id" never swallows them.
+router.get("/summary", authorize("VIEW_TEAM_ASSIGNED_TASKS"), getTaskSummary);
+router.get("/timeline", getEntityTimeline);
+
+router.get("/", listTasks);
+router.post("/", authorize("CREATE_TASK"), createTask);
+
+router.get("/:id", getTask);
+router.patch("/:id", updateTask);
 router.post("/:id/comments", addTaskComment);
-router.delete("/:id", authorize("ASSIGN_TASK"), deleteAssignedTask);
+router.delete("/:id", deleteTask);
 
 export default router;

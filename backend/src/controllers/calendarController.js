@@ -33,7 +33,7 @@ function parseRange(query) {
 }
 
 /**
- * Task/todo due dates are stored as a bare date (UTC midnight), so widen the
+ * Task due dates are stored as a bare date (UTC midnight), so widen the
  * window by a day on each side; the client buckets them by their date string.
  */
 function dateOnlyRange({ from, to }) {
@@ -110,6 +110,17 @@ async function meetingEvents(user, range, teamView) {
   return { events, capped: meetings.length >= MAX_PER_SOURCE };
 }
 
+// Self-created tasks read "My to-do"; otherwise show who it is for / from.
+function describeTask(task, user, teamView) {
+  if (task.assignee.id === task.assignedBy.id) {
+    return task.assignee.id === user.id ? "My to-do" : `${task.assignee.name}'s to-do`;
+  }
+
+  return teamView && task.assignee.id !== user.id
+    ? `Assigned to ${task.assignee.name}`
+    : `From ${task.assignedBy.name}`;
+}
+
 async function taskEvents(user, range, teamView) {
   const scopeWhere = teamView
     ? await buildTaskScopeWhere(user)
@@ -134,10 +145,7 @@ async function taskEvents(user, range, teamView) {
     id: `task:${task.id}`,
     kind: "task",
     title: task.title,
-    subtitle:
-      teamView && task.assignee.id !== user.id
-        ? `Assigned to ${task.assignee.name}`
-        : `From ${task.assignedBy.name}`,
+    subtitle: describeTask(task, user, teamView),
     start: task.dueDate,
     end: null,
     allDay: true,
@@ -148,32 +156,6 @@ async function taskEvents(user, range, teamView) {
   }));
 
   return { events, capped: tasks.length >= MAX_PER_SOURCE };
-}
-
-// To-dos are always personal, in both "mine" and "team" views
-async function todoEvents(user, range) {
-  const todos = await prisma.todo.findMany({
-    where: { userId: user.id, dueDate: dateOnlyRange(range) },
-    select: { id: true, title: true, dueDate: true, priority: true, status: true },
-    orderBy: { dueDate: "asc" },
-    take: MAX_PER_SOURCE,
-  });
-
-  const events = todos.map((todo) => ({
-    id: `todo:${todo.id}`,
-    kind: "todo",
-    title: todo.title,
-    subtitle: "My to-do",
-    start: todo.dueDate,
-    end: null,
-    allDay: true,
-    status: todo.status,
-    priority: todo.priority,
-    done: todo.status === DONE_STATUS,
-    ref: { id: todo.id },
-  }));
-
-  return { events, capped: todos.length >= MAX_PER_SOURCE };
 }
 
 async function followUpEvents(user, range, teamView) {
@@ -244,7 +226,6 @@ export const listCalendarEvents = asyncHandler(async (req, res) => {
   const sources = [
     meetingEvents(req.user, range, teamView),
     taskEvents(req.user, range, teamView),
-    todoEvents(req.user, range),
     followUpEvents(req.user, range, teamView),
   ];
 

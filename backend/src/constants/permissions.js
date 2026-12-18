@@ -1,7 +1,9 @@
 export const PERMISSIONS = {
 
-  CREATE_OWN_TODO: ["employee", "manager", "admin", "superAdmin"],
+  // Everyone can create a task (employees: for themselves only).
+  CREATE_TASK: ["employee", "manager", "admin", "superAdmin"],
 
+  // Assigning / reassigning a task to someone ELSE.
   ASSIGN_TASK: ["manager", "admin", "superAdmin"],
   REASSIGN_TASK: ["manager", "admin", "superAdmin"],
 

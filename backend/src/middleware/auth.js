@@ -3,11 +3,6 @@ import { verifyToken } from "../utils/jwt.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
-/**
- * Verifies the Bearer JWT on every protected request and attaches the
- * full current user (minus password) to req.user for downstream
- * controllers and the permission middleware to use.
- */
 export const authenticate = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
@@ -30,6 +25,7 @@ export const authenticate = asyncHandler(async (req, res, next) => {
       name: true,
       email: true,
       role: true,
+      
       status: true,
       departmentId: true,
       managerId: true,

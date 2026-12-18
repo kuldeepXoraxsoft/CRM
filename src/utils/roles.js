@@ -17,10 +17,8 @@ export const ROLE_BADGE_VARIANT = {
 };
 
 export const PERMISSIONS = {
-  // Todos (personal)
-  CREATE_OWN_TODO: [ROLES.EMPLOYEE, ROLES.MANAGER, ROLES.ADMIN],
-
-  // Assigned tasks
+  // Tasks - everyone creates (employees: for themselves only); leaders assign to others
+  CREATE_TASK: [ROLES.EMPLOYEE, ROLES.MANAGER, ROLES.ADMIN],
   ASSIGN_TASK: [ROLES.MANAGER, ROLES.ADMIN],
   REASSIGN_TASK: [ROLES.MANAGER, ROLES.ADMIN],
   VIEW_ALL_ASSIGNED_TASKS: [ROLES.ADMIN],
