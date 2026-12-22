@@ -11,9 +11,11 @@ import {
 import { getPagination } from "../utils/pagination.js";
 import { getTodayBounds } from "../utils/dateRange.js";
 import { hasPermission } from "../constants/permissions.js";
-import { TASK_PRIORITIES, TASK_STATUSES } from "../constants/allowedValues.js";
+import { TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES } from "../constants/allowedValues.js";
+import { applyFollowUpToEntity } from "../services/followUpService.js";
 
 const DONE_STATUS = "Completed";
+const FOLLOW_UP = "FOLLOW_UP";
 const TIMELINE_PAGE_SIZE = 10;
 
 const PERSON_SELECT = { id: true, name: true, departmentId: true };
@@ -77,6 +79,12 @@ function parseDueDate(value) {
 function assertPriority(priority) {
   if (priority !== undefined && !TASK_PRIORITIES.includes(priority)) {
     throw new ApiError(400, `Priority must be one of: ${TASK_PRIORITIES.join(", ")}.`);
+  }
+}
+
+function assertType(type) {
+  if (!TASK_TYPES.includes(type)) {
+    throw new ApiError(400, `Type must be one of: ${TASK_TYPES.join(", ")}.`);
   }
 }
 
@@ -165,11 +173,15 @@ async function resolveAssignee(currentUser, assigneeId) {
 export const listTasks = asyncHandler(async (req, res) => {
   const scopeWhere = await buildTaskScopeWhere(req.user);
   const { page, limit, skip } = getPagination(req);
-  const { search, scope, status, assigneeId, accountId, leadId, link, due, sort } = req.query;
+  const { search, scope, status, assigneeId, accountId, leadId, link, due, sort, type } = req.query;
 
   const filters = [scopeWhere];
 
   if (scope === "mine") filters.push({ assigneeId: req.user.id });
+  if (type) {
+    assertType(type);
+    filters.push({ type });
+  }
   if (assigneeId) filters.push({ assigneeId });
   if (accountId) filters.push({ accountId });
   if (leadId) filters.push({ leadId });
@@ -246,20 +258,42 @@ export const getTask = asyncHandler(async (req, res) => {
 ----------------------------- */
 
 export const createTask = asyncHandler(async (req, res) => {
-  const { title, description, priority, dueDate, assigneeId, accountId, leadId } = req.body;
+  const {
+    title,
+    description,
+    priority,
+    dueDate,
+    assigneeId,
+    accountId,
+    leadId,
+    type = "TASK",
+  } = req.body;
 
   if (!title?.trim()) throw new ApiError(400, "Title is required.");
   assertPriority(priority);
+  assertType(type);
 
   const assignee = await resolveAssignee(req.user, assigneeId);
   const link = await resolveLink({ accountId, leadId }, req.user);
+
+  const due = parseDueDate(dueDate) ?? null;
+
+  // A follow-up is just "do this follow-up on <date>" for an account / lead.
+  // The NEXT follow-up date is asked when it is completed, not now.
+  if (type === FOLLOW_UP) {
+    if (!link.accountId && !link.leadId) {
+      throw new ApiError(400, "Pick the account or lead this follow-up is for.");
+    }
+    if (!due) throw new ApiError(400, "Follow-up date is required.");
+  }
 
   const task = await prisma.assignedTask.create({
     data: {
       title: title.trim(),
       description: description?.trim() || null,
+      type,
       priority: priority || "Medium",
-      dueDate: parseDueDate(dueDate) ?? null,
+      dueDate: due,
       assigneeId: assignee.id,
       assignedById: req.user.id,
       ...link,
@@ -335,17 +369,25 @@ export const updateTask = asyncHandler(async (req, res) => {
       data.priority = body.priority;
     }
 
-    if (body.dueDate !== undefined) data.dueDate = parseDueDate(body.dueDate);
+    if (body.dueDate !== undefined) {
+      data.dueDate = parseDueDate(body.dueDate);
+      if (existing.type === FOLLOW_UP && !data.dueDate) {
+        throw new ApiError(400, "A follow-up needs a follow-up date.");
+      }
+    }
 
     if (body.accountId !== undefined || body.leadId !== undefined) {
       // Sending either key replaces the whole link (send both empty to unlink).
-      Object.assign(
-        data,
-        await resolveLink(
-          { accountId: body.accountId || null, leadId: body.leadId || null },
-          req.user,
-        ),
+      const link = await resolveLink(
+        { accountId: body.accountId || null, leadId: body.leadId || null },
+        req.user,
       );
+
+      if (existing.type === FOLLOW_UP && !link.accountId && !link.leadId) {
+        throw new ApiError(400, "A follow-up must stay linked to an account or lead.");
+      }
+
+      Object.assign(data, link);
     }
   }
 
@@ -366,10 +408,40 @@ export const updateTask = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Nothing to update.");
   }
 
-  const task = await prisma.assignedTask.update({
-    where: { id: existing.id },
-    data,
-    include: TASK_INCLUDE,
+  // Completing a follow-up writes the outcome to the account / lead, so the
+  // user must say what happened (same rule as the manual follow-up update).
+  const completingFollowUp =
+    existing.type === FOLLOW_UP && data.status === DONE_STATUS && existing.status !== DONE_STATUS;
+
+  const remark = body.remark?.trim();
+
+  if (completingFollowUp) {
+    if (!remark) throw new ApiError(400, "Add a remark about this follow-up before completing it.");
+
+    const nextDate = parseDueDate(body.nextFollowUpDate);
+    if (!nextDate) throw new ApiError(400, "Pick the next follow-up date.");
+
+    data.nextFollowUpDate = nextDate; // kept on the task as a record of what was scheduled
+  }
+
+  const task = await prisma.$transaction(async (tx) => {
+    const updated = await tx.assignedTask.update({
+      where: { id: existing.id },
+      data,
+      include: TASK_INCLUDE,
+    });
+
+    if (!completingFollowUp) return updated;
+
+    // The follow-up date (possibly edited in this same request) moves onto the account / lead.
+    await applyFollowUpToEntity(tx, { task: updated, remark });
+
+    // The outcome also lands on the task's own update thread / timeline.
+    await tx.taskComment.create({
+      data: { text: `Follow-up completed: ${remark}`, taskId: updated.id, authorId: req.user.id },
+    });
+
+    return tx.assignedTask.findUnique({ where: { id: updated.id }, include: TASK_INCLUDE });
   });
 
   if (reassigned) {
@@ -534,7 +606,7 @@ export const getTaskSummary = asyncHandler(async (req, res) => {
 
     // assignee x creator x status: enough to split "assigned to" vs "created by self"
     prisma.assignedTask.groupBy({
-      by: ["assigneeId", "assignedById", "status"],
+      by: ["assigneeId", "assignedById", "status", "type"],
       where: taskScope,
       _count: { _all: true },
     }),
@@ -565,6 +637,8 @@ export const getTaskSummary = asyncHandler(async (req, res) => {
         pending: 0,
         inProgress: 0,
         completed: 0,
+        open: 0, //             pending + in progress
+        followUps: 0, //        open follow-up tasks
         dueToday: 0, //         open and due today
         overdue: 0, //          open and past due
       },
@@ -584,6 +658,11 @@ export const getTaskSummary = asyncHandler(async (req, res) => {
     if (group.status === "Pending") row.pending += count;
     else if (group.status === "In Progress") row.inProgress += count;
     else if (group.status === DONE_STATUS) row.completed += count;
+
+    if (group.status !== DONE_STATUS) {
+      row.open += count;
+      if (group.type === FOLLOW_UP) row.followUps += count;
+    }
   }
 
   for (const group of dueToday) {
@@ -601,16 +680,16 @@ export const getTaskSummary = asyncHandler(async (req, res) => {
   const totals = employees.reduce(
     (sum, row) => {
       for (const key of [
-        "total", "assignedByOthers", "createdBySelf",
-        "pending", "inProgress", "completed", "dueToday", "overdue",
+        "total", "assignedByOthers", "createdBySelf", "pending", "inProgress",
+        "completed", "open", "followUps", "dueToday", "overdue",
       ]) {
         sum[key] += row[key];
       }
       return sum;
     },
     {
-      total: 0, assignedByOthers: 0, createdBySelf: 0,
-      pending: 0, inProgress: 0, completed: 0, dueToday: 0, overdue: 0,
+      total: 0, assignedByOthers: 0, createdBySelf: 0, pending: 0, inProgress: 0,
+      completed: 0, open: 0, followUps: 0, dueToday: 0, overdue: 0,
     },
   );
 

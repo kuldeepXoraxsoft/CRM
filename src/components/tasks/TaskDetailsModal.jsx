@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, CalendarDays, Flag, Pencil, Repeat, Trash2, User, UserPlus } from "lucide-react";
+import { Building2, CalendarClock, CalendarDays, Flag, Pencil, Repeat, Trash2, User, UserPlus } from "lucide-react";
 
-import { Modal, Button, Select, Badge, Spinner, UserSearchSelect } from "../ui";
+import { Modal, Button, Select, Badge, Spinner, Textarea, UserSearchSelect } from "../ui";
+import TaskBadges from "./TaskBadges";
 import CommentsThread from "../Commentsthread";
 import ConfirmDialog from "../ConfirmDialog";
 
 import { tasksApi } from "../../api/Tasksapi";
-import {
-  STATUS_OPTIONS,
-  PRIORITY_VARIANT,
-  TASK_KIND_LABEL,
-  TASK_KIND_VARIANT,
-  getTaskLink,
-} from "../../data/Taskdata";
+import { STATUS_OPTIONS, PRIORITY_VARIANT, getTaskLink, isFollowUp } from "../../data/Taskdata";
 import { toDateInputValue } from "../../utils/formateDate";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/toastContext";
@@ -41,6 +36,7 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
   const [task, setTask] = useState(listTask);
   const [status, setStatus] = useState("Pending");
   const [assigneeId, setAssigneeId] = useState("");
+  const [remark, setRemark] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -49,6 +45,7 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
     setTask(next);
     setStatus(next.status);
     setAssigneeId(next.assigneeId);
+    setRemark("");
   }
 
   useEffect(() => {
@@ -83,6 +80,10 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
 
   const kind = task.taskKind || (task.assigneeId === task.assignedById ? "todo" : "task");
   const link = getTaskLink(task);
+  const followUp = isFollowUp(task);
+
+  // Completing a follow-up writes the outcome to the account / lead, so it needs a remark.
+  const completingFollowUp = followUp && status === "Completed" && task.status !== "Completed";
 
   async function handleAddComment(text) {
     try {
@@ -96,7 +97,14 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
 
   async function handleSave() {
     const patch = {};
+
+    if (completingFollowUp && !remark.trim()) {
+      toast.error("Add a remark about this follow-up before completing it.");
+      return;
+    }
+
     if (status !== task.status) patch.status = status;
+    if (completingFollowUp) patch.remark = remark.trim();
     if (canReassign && assigneeId && assigneeId !== task.assigneeId) patch.assigneeId = assigneeId;
 
     if (Object.keys(patch).length === 0) {
@@ -171,9 +179,7 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
           <div className="rounded-lg border border-border bg-canvas p-5">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="min-w-0 break-words text-lg font-semibold text-ink">{task.title}</h3>
-              <Badge size="sm" variant={TASK_KIND_VARIANT[kind]}>
-                {TASK_KIND_LABEL[kind]}
-              </Badge>
+              <TaskBadges task={{ ...task, taskKind: kind }} />
               {isLoading && <Spinner />}
             </div>
 
@@ -186,9 +192,15 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
                 {task.assignee?.name || "-"}
               </Info>
 
-              <Info icon={CalendarDays} label="Due Date">
+              <Info icon={CalendarDays} label={followUp ? "Follow-up Due" : "Due Date"}>
                 {toDateInputValue(task.dueDate) || "-"}
               </Info>
+
+              {followUp && (
+                <Info icon={CalendarClock} label="Next Follow-up">
+                  {toDateInputValue(task.nextFollowUpDate) || "-"}
+                </Info>
+              )}
 
               <Info icon={Flag} label="Priority">
                 <Badge size="sm" variant={PRIORITY_VARIANT[task.priority]}>
@@ -252,6 +264,22 @@ export default function TaskDetailsModal({ isOpen, onClose, task: listTask, onCh
               </div>
             )}
           </div>
+
+          {completingFollowUp && (
+            <div className="rounded-lg border border-warning-500/30 bg-warning-50 p-4">
+              <Textarea
+                label="What happened in this follow-up?"
+                required
+                rows={3}
+                value={remark}
+                placeholder="Outcome, what was discussed, next steps..."
+                onChange={(e) => setRemark(e.target.value)}
+                helperText={`On saving, the ${task.lead ? "lead's" : "account's"} next follow-up date becomes ${
+                  toDateInputValue(task.nextFollowUpDate) || "the date you set"
+                } and this remark is added to its follow-up history.`}
+              />
+            </div>
+          )}
 
           <div>
             <h4 className="mb-2 font-semibold text-ink">Updates</h4>

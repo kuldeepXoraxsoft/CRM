@@ -8,6 +8,8 @@ import {
   CalendarClock,
   ClipboardList,
   FileText,
+  Kanban,
+  Table2,
 } from "lucide-react";
 
 import { Button, Badge } from "../../components/ui";
@@ -17,6 +19,7 @@ import ConfirmDialog from "../../components/ConfirmDialog";
 
 import LeadModal from "./LeadModal";
 import LeadTimelineModal from "./LeadTimelineModal";
+import LeadsBoard from "./LeadsBoard";
 import BulkUploadModal from "./BulkUploadModal/BulkUploadModal";
 
 import {
@@ -72,7 +75,25 @@ export default function Leads() {
   const [isFollowUpModalOpen, setFollowUpModalOpen] = useState(false);
   const [followUpTarget, setFollowUpTarget] = useState(null);
 
-  // Task timeline for one lead
+  // Table (default) or pipeline board; remembered between visits
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem("leadsView") === "board" ? "board" : "table";
+    } catch {
+      return "table";
+    }
+  });
+
+  function changeView(next) {
+    setView(next);
+    try {
+      localStorage.setItem("leadsView", next);
+    } catch {
+      /* storage unavailable - the choice just won't persist */
+    }
+  }
+
+  // Tasks & test traffic for one lead
   const [timelineLead, setTimelineLead] = useState(null);
 
   /* -----------------------------
@@ -433,7 +454,26 @@ export default function Leads() {
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <div className="flex overflow-hidden rounded-md border border-border">
+            {[
+              { id: "table", label: "Table", icon: Table2 },
+              { id: "board", label: "Board", icon: Kanban },
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => changeView(id)}
+                aria-pressed={view === id}
+                className={`flex items-center gap-1.5 px-3 py-2 text-sm ${
+                  view === id ? "bg-primary-600 text-white" : "bg-surface text-ink-muted hover:bg-canvas"
+                }`}
+              >
+                <Icon size={15} /> {label}
+              </button>
+            ))}
+          </div>
+
           <Button
             variant="outline"
             leftIcon={<UploadCloud size={16} />}
@@ -453,6 +493,13 @@ export default function Leads() {
         </div>
       </div>
 
+      {view === "board" ? (
+        <LeadsBoard
+          refreshKey={refreshKey}
+          onOpenLead={setTimelineLead}
+          onEditLead={openEditLead}
+        />
+      ) : (
       <section className="rounded-lg border border-border bg-surface">
         <div className="p-4">
           <DataTable
@@ -510,17 +557,8 @@ export default function Leads() {
                     />
                   </Button>
                 )}
-                 {/* <Button
-                  variant="ghost"
-                  size="sm"
-                  title="Update Follow-up"
-                  onClick={() =>
-                    openFollowUp(row)
-                  }
-                >
-                  <FileText color="gray" size={16} />
-                </Button> */}
-                <Button
+                 
+                {/* <Button
                   variant="ghost"
                   size="sm"
                   title="Update Follow-up"
@@ -529,7 +567,7 @@ export default function Leads() {
                   }
                 >
                   <CalendarClock color="gray" size={16} />
-                </Button>
+                </Button> */}
 
                 <Button
                   variant="ghost"
@@ -571,6 +609,7 @@ export default function Leads() {
           />
         </div>
       </section>
+      )}
 
       <LeadModal
         isOpen={isLeadModalOpen}

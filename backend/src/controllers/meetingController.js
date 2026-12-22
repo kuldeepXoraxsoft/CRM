@@ -71,7 +71,7 @@ export const createMeeting = asyncHandler(async (req, res) => {
   const recipients = ids.filter(id => id !== req.user.id);
   await notifyMany({ userIds: recipients, type: "MEETING_INVITE", title: "Meeting invitation",
     message: `${req.user.name} invited you to "${meeting.title}"`, entityType: "meeting", entityId: meeting.id });
-  await logActivity(req.user.id, `${req.user.name} scheduled "${meeting.title}"`, "meeting", departmentId);
+  await logActivity(req.user.id, `${req.user.name} scheduled "${meeting.title}"`, "meeting", meeting.departmentId);
   res.status(201).json(meeting);
 });
 

@@ -16,6 +16,7 @@ import managementRoutes from "./routes/managementRoutes.js";
 import meetingRoutes from "./routes/meetingRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
 import calendarRoutes from "./routes/calendarRoutes.js";
+import trafficTestRoutes from "./routes/trafficTestRoutes.js";
 import organizationRoutes from "./routes/organizationRoutes.js";
 
 const app = express();
@@ -39,6 +40,7 @@ app.use("/api/management", managementRoutes);
 app.use("/api/meetings", meetingRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/calendar", calendarRoutes);
+app.use("/api/traffic-tests", trafficTestRoutes);
 
 app.use((req, res) => res.status(404).json({ message: "Route not found." }));
 app.use(errorHandler);

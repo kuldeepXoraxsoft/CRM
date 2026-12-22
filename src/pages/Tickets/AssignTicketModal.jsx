@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Modal, Button, UserSearchSelect } from "../../components/ui";
+import { useToast } from "../../context/toastContext";
 
 export default function AssignTicketModal({ isOpen, onClose, ticket, onAssign }) {
+  const toast = useToast();
   const [assigneeId, setAssigneeId] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -10,10 +12,18 @@ export default function AssignTicketModal({ isOpen, onClose, ticket, onAssign })
   }, [isOpen, ticket]);
 
   async function submit() {
+    if (!assigneeId) {
+      toast.error("Pick who to assign this ticket to.");
+      return;
+    }
+
     setSaving(true);
     try {
       await onAssign(assigneeId);
+      toast.success("Ticket assigned.");
       onClose();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not assign the ticket.");
     } finally {
       setSaving(false);
     }
@@ -45,7 +55,7 @@ export default function AssignTicketModal({ isOpen, onClose, ticket, onAssign })
           value={assigneeId}
           onChange={setAssigneeId}
           placeholder="Search employee or manager..."
-          clearable
+          clearable={false}
         />
       </div>
     </Modal>

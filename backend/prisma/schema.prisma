@@ -118,6 +118,7 @@ model User {
   tasksAssignedToMe AssignedTask[] @relation("TaskAssignee")
   tasksAssignedByMe AssignedTask[] @relation("TaskAssignedBy")
   taskComments      TaskComment[]
+  trafficTestsCreated TrafficTest[] @relation("TrafficTestCreator")
 
   // Teams
   managedTeams Team[] @relation("TeamManager")
@@ -344,6 +345,7 @@ model Lead {
   meetings           Meeting[]
   tickets            Ticket[]
   tasks              AssignedTask[]
+  trafficTests       TrafficTest[]
 
   @@index([departmentId])
   @@index([cyvoraAMId])
@@ -403,6 +405,7 @@ model Account {
   tickets         Ticket[]
   documents       AccountDocument[]
   tasks           AssignedTask[]
+  trafficTests    TrafficTest[]
 
   @@index([departmentId])
   @@index([cyvoraAMId])
@@ -431,6 +434,18 @@ model FollowUpEntry {
 }
 
 // -----------------------------
+// TASK TYPES
+// TASK      - a normal to-do / assigned task
+// FOLLOW_UP - a task tied to an account or lead; completing it sets that
+//             account's / lead's next follow-up date (nextFollowUpDate)
+// -----------------------------
+
+enum TaskType {
+  TASK
+  FOLLOW_UP
+}
+
+// -----------------------------
 // TASKS
 // One model for everything: a task assigned by a manager, or one an employee
 // created for themselves (assigneeId === assignedById). A task is optionally
@@ -443,9 +458,13 @@ model AssignedTask {
   title       String
   description String?
 
+  type     TaskType  @default(TASK)
   priority String    @default("Medium")
   status   String    @default("Pending")
   dueDate  DateTime?
+
+  // FOLLOW_UP only: applied to the account / lead when the task is completed
+  nextFollowUpDate DateTime?
 
   // Assignee
   assigneeId String
@@ -470,6 +489,7 @@ model AssignedTask {
   @@index([assigneeId, status])
   @@index([assigneeId, dueDate])
   @@index([assignedById])
+  @@index([type, status])
   @@index([accountId, updatedAt])
   @@index([leadId, updatedAt])
 }
@@ -585,4 +605,41 @@ model DepartmentEmailConfig {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// -----------------------------
+// TRAFFIC TESTS
+// A/B test batches sent to a prospect (lead) or customer (account) before /
+// during onboarding: what was sent, how much was delivered, and the verdict.
+// Exactly one of accountId / leadId is set.
+// -----------------------------
+
+model TrafficTest {
+  id String @id @default(cuid())
+
+  destination String // country / route tested, e.g. "Germany - Vodafone"
+  trafficType String @default("OTP") // OTP | Transactional | Promotional | Other
+
+  smsSent      Int @default(0)
+  smsDelivered Int @default(0)
+
+  testDate DateTime @default(now())
+  result   String   @default("In Progress") // In Progress | Passed | Failed
+  notes    String?
+
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  createdById String
+  createdBy   User   @relation("TrafficTestCreator", fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([accountId, testDate])
+  @@index([leadId, testDate])
+  @@index([createdById])
 }

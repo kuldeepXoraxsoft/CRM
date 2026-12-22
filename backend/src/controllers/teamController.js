@@ -262,12 +262,24 @@ export const updateTeam = asyncHandler(async (req, res) => {
     select: TEAM_SELECT,
   });
 
-  await logActivity(
-    req.user.id,
-    `${req.user.name} updated team "${updated.name}"`,
-    "team",
-    req.user.departmentId,
-  );
+  // Feed: a rename or a new team manager (member list edits stay out of it).
+  if (existing.name !== updated.name) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} renamed team "${existing.name}" to "${updated.name}"`,
+      "team",
+      existing.departmentId,
+    );
+  }
+
+  if (existing.managerId !== updated.manager?.id) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} changed the manager of team "${updated.name}" to ${updated.manager?.name || "no one"}`,
+      "team",
+      existing.departmentId,
+    );
+  }
 
   res.json(updated);
 });

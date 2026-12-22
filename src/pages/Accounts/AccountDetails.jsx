@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardList,
+  RadioTower,
   Clock3,
   FileText,
   Mail,
@@ -26,6 +27,7 @@ import { useToast } from "../../context/toastContext";
 import { ACCOUNT_STATUS_VARIANT } from "../../data/Accountdata";
 import AccountDocuments from "./AccountDocuments";
 import EntityTaskTimeline from "../../components/tasks/EntityTaskTimeline";
+import TrafficTestsPanel from "../../components/traffic/TrafficTestsPanel";
 
 const formatDate = (date) => {
   if (!date) return "—";
@@ -122,7 +124,7 @@ export default function AccountDetails() {
   const toastRef = useRef({ success, error });
   toastRef.current = { success, error };
 
- const VALID_TABS = ["customer", "documents", "followup", "timeline"];
+ const VALID_TABS = ["customer", "documents", "followup", "timeline", "traffic"];
 
 // inside the component
 const [searchParams, setSearchParams] = useSearchParams();
@@ -398,7 +400,20 @@ function handleTabChange(tabId) {
          defaultTabId={activeTab}
          onChange={handleTabChange}
           tabs={[
-             {
+             
+            
+            {
+              id: "timeline",
+              label: "Tasks",
+              icon: ClipboardList,
+              content: (
+                <EntityTaskTimeline
+                  accountId={id}
+                  entityName={account.customerName}
+                />
+              ),
+            },
+            {
               id: "followup",
               label: "Follow-up",
               icon: CalendarClock,
@@ -493,6 +508,12 @@ function handleTabChange(tabId) {
               ),
             },
             {
+              id: "traffic",
+              label: "Test Traffic",
+              icon: RadioTower,
+              content: <TrafficTestsPanel accountId={id} />,
+            },
+            {
               id: "customer",
               label: "Customer Information",
               icon: Users,
@@ -548,17 +569,6 @@ function handleTabChange(tabId) {
                     </div>
                   </Section>
                 </div>
-              ),
-            },
-            {
-              id: "timeline",
-              label: "Tasks",
-              icon: ClipboardList,
-              content: (
-                <EntityTaskTimeline
-                  accountId={id}
-                  entityName={account.customerName}
-                />
               ),
             },
             {

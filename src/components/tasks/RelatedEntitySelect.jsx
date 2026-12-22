@@ -16,7 +16,8 @@ const TYPE_OPTIONS = [
  * value:    { type: "none" | "account" | "lead", id: string, name: string }
  * onChange: receives the next value object
  */
-export default function RelatedEntitySelect({ value, onChange, error, disabled = false }) {
+// requireLink: hides "General" - used by follow-ups, which must belong to an account or lead.
+export default function RelatedEntitySelect({ value, onChange, error, disabled = false, requireLink = false }) {
   // id -> name for everything the search has returned, so picking an option
   // can store its label (SearchSelect only hands back the id).
   const namesRef = useRef(new Map());
@@ -55,7 +56,7 @@ export default function RelatedEntitySelect({ value, onChange, error, disabled =
     <div className="flex flex-col gap-3">
       <Select
         label="Related To"
-        options={TYPE_OPTIONS}
+        options={requireLink ? TYPE_OPTIONS.filter((option) => option.value !== "none") : TYPE_OPTIONS}
         value={value.type}
         disabled={disabled}
         onChange={handleTypeChange}

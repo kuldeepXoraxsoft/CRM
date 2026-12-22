@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
-import { Plus, ClipboardList, Users, Pencil, CheckCircle2, Circle, Building2, UserRound } from "lucide-react";
+import { Plus, ClipboardList, Users, Pencil, CheckCircle2, Circle, Building2, UserRound, PhoneCall } from "lucide-react";
 
 import { Button, Badge, Select } from "../../components/ui";
 import DataTable from "../../components/ui/DataTable";
 import Tabs from "../../components/ui/Tabs";
 import useTaskModals from "../../components/tasks/useTaskModals";
+import TaskBadges from "../../components/tasks/TaskBadges";
 
 import { tasksApi } from "../../api/Tasksapi";
 import {
   PRIORITY_VARIANT,
   STATUS_VARIANT,
-  TASK_KIND_LABEL,
-  TASK_KIND_VARIANT,
   getTaskLink,
+  isFollowUp,
   isTaskOverdue,
 } from "../../data/Taskdata";
 import { toDateInputValue } from "../../utils/formateDate";
@@ -35,6 +35,12 @@ const LINK_FILTERS = [
   { value: "account", label: "Account tasks" },
   { value: "lead", label: "Lead tasks" },
   { value: "general", label: "General tasks" },
+];
+
+const TYPE_FILTERS = [
+  { value: "", label: "Tasks & follow-ups" },
+  { value: "TASK", label: "Tasks only" },
+  { value: "FOLLOW_UP", label: "Follow-ups only" },
 ];
 
 const DUE_FILTERS = [
@@ -88,6 +94,7 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(initialFilters.status || "");
   const [link, setLink] = useState("");
+  const [type, setType] = useState("");
   const [due, setDue] = useState(initialFilters.due || "");
   const assigneeId = initialFilters.assigneeId || "";
 
@@ -107,6 +114,7 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
         search,
         status,
         link,
+        type,
         due,
         assigneeId: scope === "team" ? assigneeId : "",
         scope: scope === "mine" ? "mine" : "",
@@ -123,9 +131,15 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope, page, limit, search, status, link, due, assigneeId, refreshKey, refreshSignal]);
+  }, [scope, page, limit, search, status, link, type, due, assigneeId, refreshKey, refreshSignal]);
 
   async function toggleComplete(task) {
+    // Completing a follow-up needs an outcome remark - handled in the details modal.
+    if (isFollowUp(task) && task.status !== "Completed") {
+      openDetails(task);
+      return;
+    }
+
     try {
       await tasksApi.update(task.id, { status: task.status === "Completed" ? "Pending" : "Completed" });
       reload();
@@ -188,9 +202,9 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
         key: "taskKind",
         label: "Type",
         render: (row) => (
-          <Badge size="sm" variant={TASK_KIND_VARIANT[row.taskKind]}>
-            {TASK_KIND_LABEL[row.taskKind]}
-          </Badge>
+          <span className="flex flex-wrap gap-1">
+            <TaskBadges task={row} />
+          </span>
         ),
       },
       { key: "related", label: "Related To", render: (row) => <RelatedCell task={row} /> },
@@ -205,6 +219,11 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
             {isTaskOverdue(row) && " (Overdue)"}
           </span>
         ),
+      },
+      {
+        key: "nextFollowUpDate",
+        label: "Next Follow-up",
+        render: (row) => (isFollowUp(row) ? formatDate(row.nextFollowUpDate) : "-"),
       },
       {
         key: "priority",
@@ -235,8 +254,9 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
   return (
     <section className="mt-4 rounded-lg border border-border bg-surface">
       <div className="p-4">
-        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Select size="sm" placeholder="" options={STATUS_FILTERS} value={status} onChange={changeFilter(setStatus)} />
+          <Select size="sm" placeholder="" options={TYPE_FILTERS} value={type} onChange={changeFilter(setType)} />
           <Select size="sm" placeholder="" options={LINK_FILTERS} value={link} onChange={changeFilter(setLink)} />
           <Select size="sm" placeholder="" options={DUE_FILTERS} value={due} onChange={changeFilter(setDue)} />
         </div>
@@ -338,7 +358,16 @@ export default function Tasks() {
         </div>
 
         <div className="page-header-actions">
-          <Button size="sm" leftIcon={<Plus size={16} />} onClick={openCreate}>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<PhoneCall size={16} />}
+            onClick={() => openCreate("FOLLOW_UP")}
+          >
+            New Follow-up
+          </Button>
+
+          <Button size="sm" leftIcon={<Plus size={16} />} onClick={() => openCreate("TASK")}>
             New Task
           </Button>
         </div>

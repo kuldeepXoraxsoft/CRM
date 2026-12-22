@@ -56,7 +56,7 @@ export default function FollowUpModal({ isOpen, onClose, entity, onSave }) {
       isOpen={isOpen}
       onClose={onClose}
       title={`Update Follow-up — ${entity.customerName}`}
-      size="md"
+      size="lg"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>

@@ -3,7 +3,7 @@ import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { logActivity } from "../utils/activityLogger.js";
 import { buildLeadAccountScopeWhere } from "../utils/scope.js";
-import { CONVERTIBLE_LEAD_STATUSES } from "../constants/allowedValues.js";
+import { CONVERTIBLE_LEAD_STATUSES, LEAD_STATUSES } from "../constants/allowedValues.js";
 import { notifyLeadStakeholders } from "../helpers/leadNotificationHelper.js";
 import { notifyMany } from "../services/notificationService.js";
 import { getDepartmentStakeholderIds } from "../helpers/notificationScopeHelper.js";
@@ -182,6 +182,11 @@ export const listLeads = asyncHandler(async (req, res) => {
   const where = await buildLeadAccountScopeWhere(req.user);
   const { page, limit, skip } = getPagination(req);
   const search = req.query.search?.trim();
+
+  // Pipeline board loads one column (status) at a time
+  if (req.query.status && LEAD_STATUSES.includes(req.query.status)) {
+    where.status = req.query.status;
+  }
 
   if (search) {
     where.OR = [
@@ -395,12 +400,25 @@ export const updateLead = asyncHandler(async (req, res) => {
     message: `${req.user.name} updated lead "${updated.customerName}"`,
   });
 
-  await logActivity(
-    req.user.id,
-    `${req.user.name} updated lead "${updated.customerName}"`,
-    "lead",
-    req.user.departmentId,
-  );
+  // The feed only gets the changes worth reading: a stage change or a new owner.
+  // (Every plain field edit would drown out everything else.)
+  if (existing.status !== updated.status) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} moved lead "${updated.customerName}" from ${existing.status} to ${updated.status}`,
+      "lead",
+      req.user.departmentId,
+    );
+  }
+
+  if (existing.cyvoraAMId !== updated.cyvoraAMId) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} reassigned lead "${updated.customerName}" to ${updated.cyvoraAM?.name || "no one"}`,
+      "lead",
+      req.user.departmentId,
+    );
+  }
 
   res.json(updated);
 });
@@ -501,13 +519,6 @@ export const updateLeadFollowUp = asyncHandler(async (req, res) => {
     message: `${req.user.name} updated follow-up for "${updated.customerName}"`,
   });
 
-  await logActivity(
-    req.user.id,
-    `${req.user.name} updated follow-up for "${updated.customerName}"`,
-    "lead",
-    req.user.departmentId,
-  );
-
   res.json(updated);
 });
 
@@ -603,6 +614,7 @@ export const convertLeadToAccount = asyncHandler(async (req, res) => {
     await tx.meeting.updateMany(moveToAccount);
     await tx.ticket.updateMany(moveToAccount);
     await tx.assignedTask.updateMany(moveToAccount);
+    await tx.trafficTest.updateMany(moveToAccount);
 
     await tx.lead.delete({
       where: {

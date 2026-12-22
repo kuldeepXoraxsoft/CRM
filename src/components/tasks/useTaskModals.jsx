@@ -1,52 +1,50 @@
 import { useCallback, useState } from "react";
 
-import TaskFormModal from "./TaskFormModal";
-import TaskDetailsModal from "./TaskDetailsModal";
+import TaskModal from "./TaskModal";
 
 /**
- * Wires the create/edit form and the details modal together so a page only
- * needs:
+ * Gives a page the task modal in one line:
  *
  *   const { openCreate, openDetails, modals } = useTaskModals({ onChanged: reload });
  *   ...
  *   return <>{page}{modals}</>;
  *
- * `onChanged` runs after anything is created, edited, updated, commented on or
- * deleted - use it to refetch.
+ *   openCreate("TASK" | "FOLLOW_UP") - new task / follow-up
+ *   openDetails(task)                - view & edit an existing one
+ *
+ * `onChanged` runs after anything is created, edited, commented on or deleted -
+ * use it to refetch. `defaultLink` ({ type, id, name }) pre-fills "Related To".
  */
 export default function useTaskModals({ onChanged, defaultLink = null } = {}) {
-  const [form, setForm] = useState({ open: false, task: null });
-  const [details, setDetails] = useState({ open: false, task: null });
+  // `session` changes on every open, so the modal remounts with fresh state each time.
+  const [state, setState] = useState({ open: false, task: null, type: "TASK", session: 0 });
 
-  const openCreate = useCallback(() => setForm({ open: true, task: null }), []);
-  const openDetails = useCallback((task) => setDetails({ open: true, task }), []);
+  const openCreate = useCallback(
+    (type) =>
+      setState((previous) => ({
+        open: true,
+        task: null,
+        type: type === "FOLLOW_UP" ? "FOLLOW_UP" : "TASK",
+        session: previous.session + 1,
+      })),
+    [],
+  );
 
-  const closeForm = () => setForm((previous) => ({ ...previous, open: false }));
-  const closeDetails = () => setDetails((previous) => ({ ...previous, open: false }));
-
-  function handleEdit(task) {
-    closeDetails();
-    setForm({ open: true, task });
-  }
+  const openDetails = useCallback(
+    (task) => setState((previous) => ({ open: true, task, type: "TASK", session: previous.session + 1 })),
+    [],
+  );
 
   const modals = (
-    <>
-      <TaskFormModal
-        isOpen={form.open}
-        onClose={closeForm}
-        task={form.task}
-        defaultLink={defaultLink}
-        onSaved={() => onChanged?.()}
-      />
-
-      <TaskDetailsModal
-        isOpen={details.open}
-        onClose={closeDetails}
-        task={details.task}
-        onChanged={onChanged}
-        onEdit={handleEdit}
-      />
-    </>
+    <TaskModal
+      key={state.session}
+      isOpen={state.open}
+      onClose={() => setState((previous) => ({ ...previous, open: false }))}
+      task={state.task}
+      initialType={state.type}
+      defaultLink={defaultLink}
+      onChanged={onChanged}
+    />
   );
 
   return { openCreate, openDetails, modals };

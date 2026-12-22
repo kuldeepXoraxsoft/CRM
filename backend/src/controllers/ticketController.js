@@ -63,9 +63,13 @@ export const getTicket = asyncHandler(async (req, res) => {
   res.json(ticket);
 });
 
+// Needs `status`, which the shared USER select (used for display) doesn't carry -
+// without it every assignee looked inactive and assigning always failed with 404.
+const ASSIGNEE_SELECT = { ...USER, status: true };
+
 async function validateAssignee(req, assigneeId) {
   if (!assigneeId) return null;
-  const assignee = await prisma.user.findUnique({ where: { id: assigneeId }, select: USER });
+  const assignee = await prisma.user.findUnique({ where: { id: assigneeId }, select: ASSIGNEE_SELECT });
   if (!assignee || assignee.status !== "Active") throw new ApiError(404, "Assignee not found.");
   if (req.user.role !== "superAdmin" && assignee.departmentId !== req.user.departmentId) throw new ApiError(403, "Assignee must belong to your department.");
   if (req.user.role === "manager" && assignee.id !== req.user.id && assignee.managerId !== req.user.id) throw new ApiError(403, "You can assign tickets only to yourself or your direct employees.");
@@ -75,11 +79,11 @@ async function validateAssignee(req, assigneeId) {
 export const createTicket = asyncHandler(async (req, res) => {
   const { title, description, priority = "Medium", status = "Open", category = "General", accountId, leadId } = req.body;
   if (!title?.trim()) throw new ApiError(400, "Title is required.");
-  if (!req.user.departmentId && req.user.role !== "superAdmin") throw new ApiError(400, "User has no department.");
+  if (!req.user.departmentId) throw new ApiError(400, "Tickets can only be raised by users who belong to a department.");
   const ticket = await prisma.ticket.create({
     data: { title: title.trim(), description: description?.trim() || null, priority, category,
       accountId: accountId || null, leadId: leadId || null,
-      departmentId: req.user.departmentId || assignee?.departmentId,
+      departmentId: req.user.departmentId,
       createdById: req.user.id,
       status,
       history: { create: { toStatus: status, changedById: req.user.id } } },

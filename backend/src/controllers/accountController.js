@@ -3,6 +3,7 @@ import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { buildLeadAccountScopeWhere } from "../utils/scope.js";
 import { notifyAccountStakeholders } from "../helpers/accountNotificationHelper.js";
+import { logActivity } from "../utils/activityLogger.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { uploadDir } from "../middleware/accountDocumentUpload.js";
@@ -145,6 +146,13 @@ export const createAccount = asyncHandler(async (req, res) => {
     message: `${req.user.name} created account "${account.customerName}"`,
   });
 
+  await logActivity(
+    req.user.id,
+    `${req.user.name} created account "${account.customerName}"`,
+    "account",
+    account.departmentId ?? req.user.departmentId,
+  );
+
   res.status(201).json(account);
 });
 
@@ -178,6 +186,25 @@ export const updateAccount = asyncHandler(async (req, res) => {
     message: `${req.user.name} updated account "${account.customerName}"`,
   });
 
+  // Feed: only a status change (e.g. Live -> Churned) or a new account manager.
+  if (existing.status !== account.status) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} changed account "${account.customerName}" from ${existing.status} to ${account.status}`,
+      "account",
+      account.departmentId ?? req.user.departmentId,
+    );
+  }
+
+  if (existing.cyvoraAMId !== account.cyvoraAMId) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} reassigned account "${account.customerName}" to ${account.cyvoraAM?.name || "no one"}`,
+      "account",
+      account.departmentId ?? req.user.departmentId,
+    );
+  }
+
   res.json(account);
 });
 
@@ -200,6 +227,13 @@ export const deleteAccount = asyncHandler(async (req, res) => {
       id: req.params.id,
     },
   });
+
+  await logActivity(
+    req.user.id,
+    `${req.user.name} deleted account "${existing.customerName}"`,
+    "account",
+    existing.departmentId ?? req.user.departmentId,
+  );
 
   res.status(204).send();
 });

@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ClipboardList, ListChecks, MessageSquare, Plus, Clock3, CalendarDays } from "lucide-react";
+import { ArrowLeft, ClipboardList, ListChecks, MessageSquare, PhoneCall, Plus, Clock3, CalendarDays, CalendarClock } from "lucide-react";
 
 import { Badge, Button, Spinner } from "../ui";
 import useTaskModals from "./useTaskModals";
+import TaskBadges from "./TaskBadges";
 
 import { tasksApi } from "../../api/Tasksapi";
-import {
-  STATUS_VARIANT,
-  PRIORITY_VARIANT,
-  TASK_KIND_LABEL,
-  TASK_KIND_VARIANT,
-} from "../../data/Taskdata";
+import { STATUS_VARIANT, PRIORITY_VARIANT, isFollowUp } from "../../data/Taskdata";
 import { toDateInputValue } from "../../utils/formateDate";
 import { useToast } from "../../context/toastContext";
 
@@ -26,7 +22,7 @@ const formatDateTime = (value) =>
 
 function TimelineItem({ task, onOpen }) {
   const kind = task.taskKind;
-  const Icon = kind === "todo" ? ListChecks : ClipboardList;
+  const Icon = isFollowUp(task) ? PhoneCall : kind === "todo" ? ListChecks : ClipboardList;
   const comments = task.comments || [];
 
   const who =
@@ -42,9 +38,7 @@ function TimelineItem({ task, onOpen }) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge size="sm" variant={TASK_KIND_VARIANT[kind]}>
-            {TASK_KIND_LABEL[kind]}
-          </Badge>
+          <TaskBadges task={task} />
 
           <button
             type="button"
@@ -69,7 +63,12 @@ function TimelineItem({ task, onOpen }) {
           <span>{who}</span>
           {task.dueDate && (
             <span className="inline-flex items-center gap-1">
-              <CalendarDays size={12} /> Due {toDateInputValue(task.dueDate)}
+              <CalendarDays size={12} /> {isFollowUp(task) ? "Follow-up on" : "Due"} {toDateInputValue(task.dueDate)}
+            </span>
+          )}
+          {isFollowUp(task) && task.nextFollowUpDate && (
+            <span className="inline-flex items-center gap-1">
+              <CalendarClock size={12} /> Next follow-up set to {toDateInputValue(task.nextFollowUpDate)}
             </span>
           )}
         </div>
@@ -177,9 +176,19 @@ export default function EntityTaskTimeline({ accountId, leadId, entityName = "" 
           </p>
         </div>
 
-        <Button size="sm" leftIcon={<Plus size={15} />} onClick={openCreate}>
-          Add task
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<PhoneCall size={15} />}
+            onClick={() => openCreate("FOLLOW_UP")}
+          >
+            Add follow-up
+          </Button>
+          <Button size="sm" leftIcon={<Plus size={15} />} onClick={() => openCreate("TASK")}>
+            Add task
+          </Button>
+        </div>
       </div>
 
       <div className="px-5">

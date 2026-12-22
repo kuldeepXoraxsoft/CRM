@@ -164,7 +164,8 @@ export const createEmployee = asyncHandler(async (req, res) => {
   await logActivity(
     req.user.id,
     `${req.user.name} added ${employee.name} as a new employee`,
-    "employee"
+    "employee",
+    employee.departmentId,
   );
 
   // Send welcome email without delaying the API response.
@@ -228,11 +229,21 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     select: SAFE_SELECT,
   });
 
-  await logActivity(
-    req.user.id,
-    `${req.user.name} updated ${updated.name}`,
-    "employee"
-  );
+  // Feed: only changes that matter (role, status, reporting manager) - not a
+  // typo fix in a name or email.
+  const changes = [];
+  if (existing.role !== updated.role) changes.push(`role to ${updated.role}`);
+  if (existing.status !== updated.status) changes.push(`status to ${updated.status}`);
+  if (existing.managerId !== updated.managerId) changes.push("reporting manager");
+
+  if (changes.length > 0) {
+    await logActivity(
+      req.user.id,
+      `${req.user.name} changed ${updated.name}'s ${changes.join(", ")}`,
+      "employee",
+      existing.departmentId,
+    );
+  }
 
   res.json(updated);
 });
@@ -255,7 +266,8 @@ export const deleteEmployee = asyncHandler(async (req, res) => {
   await logActivity(
     req.user.id,
     `${req.user.name} removed ${existing.name}`,
-    "employee"
+    "employee",
+    existing.departmentId,
   );
 
   res.status(204).send();

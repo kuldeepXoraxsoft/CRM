@@ -37,3 +37,10 @@ export function isTaskOverdue(task) {
 
   return due < today;
 }
+
+export const TASK_TYPE_OPTIONS = [
+  { value: "TASK", label: "Task" },
+  { value: "FOLLOW_UP", label: "Follow-up" },
+];
+
+export const isFollowUp = (task) => task?.type === "FOLLOW_UP";

@@ -1,11 +1,12 @@
 import client from "./client";
 
 export const leadsApi = {
-  list: ({ page = 1, limit = 20, search = "" } = {}) => client.get("/leads", {
+  list: ({ page = 1, limit = 20, search = "", status } = {}) => client.get("/leads", {
       params: {
         page,
         limit,
         search: search || undefined,
+        status: status || undefined,
       },
     }).then((r) => r.data),
   get: (id) => client.get(`/leads/${id}`).then((r) => r.data),

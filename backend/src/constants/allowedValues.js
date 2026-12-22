@@ -27,3 +27,8 @@ export const PAYMENT_TYPES = ["Prepay", "Postpay"];
 export const TASK_PRIORITIES = ["High", "Medium", "Low"];
 
 export const TASK_STATUSES = ["Pending", "In Progress", "Completed"];
+
+export const TASK_TYPES = ["TASK", "FOLLOW_UP"];
+
+export const TRAFFIC_TEST_TYPES = ["OTP", "Transactional", "Promotional", "Other"];
+export const TRAFFIC_TEST_RESULTS = ["In Progress", "Passed", "Failed"];

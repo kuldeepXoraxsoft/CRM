@@ -21,15 +21,15 @@ import RecentActivityWidget from "./Recentactivitywidget";
 import TeamTaskSummary from "./TeamTaskSummary";
 import CalendarWidget from "../../components/calendar/CalendarWidget";
 import useTaskModals from "../../components/tasks/useTaskModals";
+import TaskBadges from "../../components/tasks/TaskBadges";
 
 import { tasksApi } from "../../api/Tasksapi";
 import { accountsApi } from "../../api/Accountsapi";
 import {
   PRIORITY_VARIANT,
   STATUS_VARIANT,
-  TASK_KIND_LABEL,
-  TASK_KIND_VARIANT,
   getTaskLink,
+  isFollowUp,
   isTaskOverdue,
 } from "../../data/Taskdata";
 
@@ -99,6 +99,12 @@ export default function Dashboard() {
   }, [loadMyTasks]);
 
   async function handleToggle(task) {
+    // Completing a follow-up needs an outcome remark - handled in the details modal.
+    if (isFollowUp(task) && task.status !== "Completed") {
+      openDetails(task);
+      return;
+    }
+
     try {
       await tasksApi.update(task.id, {
         status: task.status === "Completed" ? "Pending" : "Completed",
@@ -153,8 +159,61 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* TEAM TASK OVERVIEW (manager / admin) */}
-      {isLeader && <TeamTaskSummary refreshKey={refreshKey} />}
+      {/* TEAM TASK SUMMARY + MY TASKS */}
+      <div
+        className={`grid min-w-0 grid-cols-1 gap-4 ${
+          isLeader ? "xl:grid-cols-2" : "grid-cols-1"
+        }`}
+      >
+        {/* TEAM TASK OVERVIEW (manager / admin) */}
+        {isLeader && (
+          <div className="min-w-0">
+            <TeamTaskSummary refreshKey={refreshKey} />
+          </div>
+        )}
+
+        {/* MY TASKS */}
+        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <ClipboardList size={17} className="shrink-0 text-primary-600" />
+              <h2 className="font-semibold text-ink">My Tasks</h2>
+            </div>
+
+            <div className="ml-auto flex shrink-0 items-center gap-3">
+              <Button size="sm" leftIcon={<Plus size={16} />} onClick={() => openCreate("TASK")}>
+                New Task
+              </Button>
+
+              <Button variant="link" onClick={() => navigate("/tasks")}>
+                View all
+              </Button>
+            </div>
+          </div>
+
+          {isLoadingTasks ? (
+            <div className="px-5 py-8 text-center text-sm text-ink-muted">Loading tasks...</div>
+          ) : myTasks.length === 0 ? (
+            <div className="px-5 py-8 text-center">
+              <p className="text-sm text-ink-muted">You have no open tasks. 🎉</p>
+              <Button size="sm" className="mt-3" onClick={() => openCreate("TASK")}>
+                Add Task
+              </Button>
+            </div>
+          ) : (
+            <div className="max-h-[430px] min-w-0 overflow-y-auto">
+              {myTasks.map((task) => (
+                <DashboardTaskRow
+                  key={task.id}
+                  task={task}
+                  onOpen={openDetails}
+                  onToggle={handleToggle}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* CALENDAR + RECENT ACTIVITY */}
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
@@ -170,48 +229,6 @@ export default function Dashboard() {
 
           <RecentActivityWidget />
         </div>
-      </div>
-
-      {/* MY TASKS */}
-      <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <ClipboardList size={17} className="shrink-0 text-primary-600" />
-            <h2 className="font-semibold text-ink">My Tasks</h2>
-          </div>
-
-          <div className="ml-auto flex shrink-0 items-center gap-3">
-            <Button size="sm" leftIcon={<Plus size={16} />} onClick={openCreate}>
-              New Task
-            </Button>
-
-            <Button variant="link" onClick={() => navigate("/tasks")}>
-              View all
-            </Button>
-          </div>
-        </div>
-
-        {isLoadingTasks ? (
-          <div className="px-5 py-8 text-center text-sm text-ink-muted">Loading tasks...</div>
-        ) : myTasks.length === 0 ? (
-          <div className="px-5 py-8 text-center">
-            <p className="text-sm text-ink-muted">You have no open tasks. 🎉</p>
-            <Button size="sm" className="mt-3" onClick={openCreate}>
-              Add Task
-            </Button>
-          </div>
-        ) : (
-          <div className="max-h-[430px] min-w-0 overflow-y-auto">
-            {myTasks.map((task) => (
-              <DashboardTaskRow
-                key={task.id}
-                task={task}
-                onOpen={openDetails}
-                onToggle={handleToggle}
-              />
-            ))}
-          </div>
-        )}
       </div>
 
       {modals}
@@ -262,9 +279,7 @@ function DashboardTaskRow({ task, onOpen, onToggle }) {
             {task.title}
           </h3>
 
-          <Badge size="sm" variant={TASK_KIND_VARIANT[task.taskKind]}>
-            {TASK_KIND_LABEL[task.taskKind]}
-          </Badge>
+          <TaskBadges task={task} />
         </div>
 
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted">

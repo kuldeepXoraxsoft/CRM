@@ -3,6 +3,9 @@ import {
   ArrowRightCircle,
   Repeat,
   UsersRound,
+  Building2,
+  Video,
+  MessageSquareText,
   Activity as ActivityIcon,
 } from "lucide-react";
 
@@ -10,6 +13,9 @@ import { useActivity } from "../../hooks/useActivity";
 
 const ICON_MAP = {
   lead: ArrowRightCircle,
+  account: Building2,
+  meeting: Video,
+  ticket: MessageSquareText,
   task: Repeat,
   employee: UserPlus,
   team: UsersRound,
@@ -28,7 +34,11 @@ function timeAgo(isoString) {
 }
 
 export default function RecentActivityWidget() {
-  const { activities } = useActivity();
+  const { activities, isLoading } = useActivity({ limit: 8 });
+
+  if (isLoading) {
+    return <p className="text-sm text-ink-muted">Loading...</p>;
+  }
 
   if (activities.length === 0) {
     return <p className="text-sm text-ink-muted">No recent activity yet.</p>;
@@ -36,7 +46,7 @@ export default function RecentActivityWidget() {
 
   return (
     <div className="flex flex-col gap-4">
-      {activities.slice(0, 8).map((activity) => {
+      {activities.map((activity) => {
         const Icon = ICON_MAP[activity.type] || ActivityIcon;
         return (
           <div key={activity.id} className="flex items-start gap-3">

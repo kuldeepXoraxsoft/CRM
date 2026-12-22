@@ -9,15 +9,13 @@ import TeamModal from "../../components/TeamModal";
 import { useTeams } from "../../hooks/useTeams";
 import { useEmployees } from "../../hooks/useEmployees";
 import { useAuth } from "../../context/AuthContext";
-import { useActivity } from "../../hooks/useActivity";
 
 import "./teams.css";
 
 export default function Teams() {
   const { teams, isLoading, addTeam, updateTeam, deleteTeam } = useTeams();
   const { getEmployeeName } = useEmployees();
-  const { currentUser, can } = useAuth();
-  const { logActivity } = useActivity();
+  const { can } = useAuth();
 
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState(null);
@@ -34,11 +32,7 @@ export default function Teams() {
   }
 
   async function handleCreate(team) {
-    const created = await addTeam(team);
-    logActivity({
-      message: `${currentUser.name} created a new team "${created.name}"`,
-      type: "team",
-    });
+    await addTeam(team);
   }
 
   async function handleEdit(updatedTeam) {
