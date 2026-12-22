@@ -123,7 +123,7 @@ async function buildLeadData(
   } else if (body.cyvoraAM) {
 
     cyvoraAMId = await resolveCyvoraAMId(body.cyvoraAM, currentUser);
-  } else if (currentUser.role === "employee") {
+  } else if (isCreate && currentUser.role === "employee") {
 
     cyvoraAMId = currentUser.id;
   }
@@ -436,6 +436,12 @@ export const deleteLead = asyncHandler(async (req, res) => {
 
   if (!existing) {
     throw new ApiError(404, "Lead not found.");
+  }
+
+  // Everyone in the department can see and edit a lead, but an employee may
+  // only delete the leads they own.
+  if (req.user.role === "employee" && existing.cyvoraAMId !== req.user.id) {
+    throw new ApiError(403, "You can only delete your own leads.");
   }
 
   // Documents are cascade-deleted in the DB; remove their files from disk too

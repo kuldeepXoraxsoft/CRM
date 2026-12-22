@@ -9,6 +9,11 @@ export const tasksApi = {
   list: ({ page = 1, limit = 10, search = "", ...filters } = {}) =>
     client.get("/tasks", { params: clean({ page, limit, search, ...filters }) }).then((r) => r.data),
 
+  // Same filters as list() but no paging: every matching task with ALL its comments.
+  // -> { data, count, truncated, limit }
+  export: (filters = {}) =>
+    client.get("/tasks/export", { params: clean(filters) }).then((r) => r.data),
+
   get: (id) => client.get(`/tasks/${id}`).then((r) => r.data),
 
   // data: { title, description, priority, dueDate, assigneeId?, accountId?, leadId? }

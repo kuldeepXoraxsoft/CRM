@@ -222,6 +222,12 @@ export const deleteAccount = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Account not found.");
   }
 
+  // Everyone in the department can see and edit an account, but an employee
+  // may only delete the accounts they own.
+  if (req.user.role === "employee" && existing.cyvoraAMId !== req.user.id) {
+    throw new ApiError(403, "You can only delete your own accounts.");
+  }
+
   await prisma.account.delete({
     where: {
       id: req.params.id,
@@ -311,7 +317,7 @@ function buildAccountData(
     departmentId:existing.departmentId ?? currentUser.departmentId,
     cyvoraAMId:
       body.cyvoraAMId ??
-      existing.cyvoraAMId ?? (currentUser.role === "employee" ? currentUser.id : undefined),
+      existing.cyvoraAMId ?? (isCreate && currentUser.role === "employee" ? currentUser.id : undefined),
     clientAM: body.clientAM ?? existing.clientAM,
     status: body.status ?? existing.status,
     traffic: body.traffic ?? existing.traffic,

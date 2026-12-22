@@ -4,6 +4,7 @@ import { authenticate } from "../middleware/auth.js";
 import { authorize } from "../middleware/permissions.js";
 import {
   listTasks,
+  exportTasks,
   getTask,
   createTask,
   updateTask,
@@ -20,6 +21,7 @@ router.use(authenticate);
 // Fixed paths first, so "/:id" never swallows them.
 router.get("/summary", authorize("VIEW_TEAM_ASSIGNED_TASKS"), getTaskSummary);
 router.get("/timeline", getEntityTimeline);
+router.get("/export", exportTasks);
 
 router.get("/", listTasks);
 router.post("/", authorize("CREATE_TASK"), createTask);
