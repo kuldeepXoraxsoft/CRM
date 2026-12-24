@@ -11,7 +11,7 @@ import NotFound from "../pages/Errors/NotFound";
 import Dashboard from "../pages/Dashboard/Dashboard";
 import Account from "../pages/Accounts/Account";
 import Leads from "../pages/Leads/Leads";
-import LeadDetails from "../pages/Leads/LeadDetails";
+import LeadDetails from "../pages/Leads/Leaddetails";
 import Tasks from "../pages/Tasks/Tasks";
 import Employees from "../pages/Employee/Employee";
 import Teams from "../pages/Teams/Teams";
