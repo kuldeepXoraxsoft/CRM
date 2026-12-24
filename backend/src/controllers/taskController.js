@@ -13,7 +13,7 @@ import { getTodayBounds } from "../utils/dateRange.js";
 import { hasPermission } from "../constants/permissions.js";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES } from "../constants/allowedValues.js";
 import { applyFollowUpToEntity } from "../services/followUpService.js";
-import { sendTaskDigestNow } from "../jobs/managerTaskDigest.js";
+import { sendTaskDigestNow } from "../jobs/ManagerTaskDigest.js";
 
 const DONE_STATUS = "Completed";
 const FOLLOW_UP = "FOLLOW_UP";

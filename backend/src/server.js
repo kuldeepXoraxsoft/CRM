@@ -4,7 +4,7 @@ import cron from "node-cron";
 import app from "./app.js";
 import { runFollowUpReminderJob } from "./jobs/followUpReminder.js";
 import { runMeetingReminderJob } from "./jobs/meetingReminder.js";
-import { runManagerTaskDigestJob } from "./jobs/managerTaskDigest.js";
+import { runManagerTaskDigestJob } from "./jobs/ManagerTaskDigest.js";
 
 const PORT = process.env.PORT || 5000;
 
