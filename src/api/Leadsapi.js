@@ -10,6 +10,8 @@ export const leadsApi = {
       },
     }).then((r) => r.data),
   get: (id) => client.get(`/leads/${id}`).then((r) => r.data),
+  getFollowUpHistory: (id, page = 1) =>
+    client.get(`/leads/${id}/follow-ups`, { params: { page } }).then((r) => r.data),
   create: (data) => client.post("/leads", data).then((r) => r.data),
   bulkCreate: (leads) => client.post("/leads/bulk", { leads }).then((r) => r.data),
   update: (id, data) => client.patch(`/leads/${id}`, data).then((r) => r.data),

@@ -5,6 +5,7 @@ import { authenticate } from "../middleware/auth.js";
 import {
   listLeads,
   getLead,
+  getLeadFollowUpHistory,
   createLead,
   bulkCreateLeads,
   updateLead,
@@ -28,6 +29,7 @@ router.post("/bulk", bulkCreateLeads);
 router.patch("/:id", updateLead);
 router.delete("/:id", deleteLead);
 
+router.get("/:id/follow-ups", getLeadFollowUpHistory);
 router.post("/:id/follow-up", updateLeadFollowUp);
 router.post("/:id/convert", convertLeadToAccount);
 

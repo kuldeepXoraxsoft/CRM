@@ -13,11 +13,11 @@ import { getTodayBounds } from "../utils/dateRange.js";
 import { hasPermission } from "../constants/permissions.js";
 import { TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES } from "../constants/allowedValues.js";
 import { applyFollowUpToEntity } from "../services/followUpService.js";
+import { sendTaskDigestNow } from "../jobs/managerTaskDigest.js";
 
 const DONE_STATUS = "Completed";
 const FOLLOW_UP = "FOLLOW_UP";
 const TIMELINE_PAGE_SIZE = 10;
-const EXPORT_MAX_TASKS = 5000;
 
 const PERSON_SELECT = { id: true, name: true, departmentId: true };
 const LINK_INCLUDE = {
@@ -171,13 +171,9 @@ async function resolveAssignee(currentUser, assigneeId) {
     LIST / DETAIL
 ----------------------------- */
 
-/**
- * Turns the list query-string (search, status, link, due, type ...) into a
- * Prisma `where` + `orderBy`. Shared by the paged list and the Excel export so
- * both always apply exactly the same filters and the same role scope.
- */
-async function buildTaskListQuery(req) {
+export const listTasks = asyncHandler(async (req, res) => {
   const scopeWhere = await buildTaskScopeWhere(req.user);
+  const { page, limit, skip } = getPagination(req);
   const { search, scope, status, assigneeId, accountId, leadId, link, due, sort, type } = req.query;
 
   const filters = [scopeWhere];
@@ -224,17 +220,12 @@ async function buildTaskListQuery(req) {
     });
   }
 
+  const where = { AND: filters };
+
   const orderBy =
     sort === "due"
       ? [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }]
       : [{ createdAt: "desc" }];
-
-  return { where: { AND: filters }, orderBy };
-}
-
-export const listTasks = asyncHandler(async (req, res) => {
-  const { page, limit, skip } = getPagination(req);
-  const { where, orderBy } = await buildTaskListQuery(req);
 
   const [tasks, total] = await prisma.$transaction([
     prisma.assignedTask.findMany({ where, include: LIST_INCLUDE, orderBy, skip, take: limit }),
@@ -253,32 +244,6 @@ export const listTasks = asyncHandler(async (req, res) => {
       hasNextPage: page < totalPages,
       hasPreviousPage: page > 1,
     },
-  });
-});
-
-/**
- * Everything the Excel export needs in one response: every task matching the
- * current filters (within the caller's role scope) with ALL of its comments,
- * oldest first. Capped so one click can't pull the whole table.
- */
-export const exportTasks = asyncHandler(async (req, res) => {
-  const { where, orderBy } = await buildTaskListQuery(req);
-
-  const rows = await prisma.assignedTask.findMany({
-    where,
-    include: TASK_INCLUDE,
-    orderBy,
-    take: EXPORT_MAX_TASKS + 1, // one extra row tells us the result was cut off
-  });
-
-  const truncated = rows.length > EXPORT_MAX_TASKS;
-  const tasks = truncated ? rows.slice(0, EXPORT_MAX_TASKS) : rows;
-
-  res.json({
-    data: tasks.map(withKind),
-    count: tasks.length,
-    truncated,
-    limit: EXPORT_MAX_TASKS,
   });
 });
 
@@ -442,6 +407,12 @@ export const updateTask = asyncHandler(async (req, res) => {
 
   if (Object.keys(data).length === 0) {
     throw new ApiError(400, "Nothing to update.");
+  }
+
+  // Track when a task was finished (drives "completed today" in the team email)
+  if (data.status && data.status !== existing.status) {
+    if (data.status === DONE_STATUS) data.completedAt = new Date();
+    else if (existing.status === DONE_STATUS) data.completedAt = null;
   }
 
   // Completing a follow-up writes the outcome to the account / lead, so the
@@ -730,4 +701,29 @@ export const getTaskSummary = asyncHandler(async (req, res) => {
   );
 
   res.json({ date, totals, employees });
+});
+
+/* -----------------------------
+    TEAM DIGEST PREVIEW (manager)
+----------------------------- */
+
+// Emails the logged-in manager today's team summary right away - handy to
+// check the email design / SMTP setup without waiting for the scheduled run.
+export const sendTeamDigestPreview = asyncHandler(async (req, res) => {
+  if (req.user.role !== "manager") {
+    throw new ApiError(403, "Only managers receive the team task summary.");
+  }
+
+  if (!req.user.email) throw new ApiError(400, "Your account has no email address.");
+
+  const result = await sendTaskDigestNow({
+    id: req.user.id,
+    name: req.user.name,
+    email: req.user.email,
+    departmentId: req.user.departmentId,
+  });
+
+  if (!result.sent) throw new ApiError(400, result.reason);
+
+  res.json({ message: `Team summary sent to ${req.user.email}.` });
 });

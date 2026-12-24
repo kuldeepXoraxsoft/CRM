@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   UploadCloud,
@@ -6,7 +7,7 @@ import {
   Pencil,
   Trash2,
   CalendarClock,
-  ClipboardList,
+  ExternalLink,
   FileText,
   Kanban,
   Table2,
@@ -18,7 +19,6 @@ import FollowUpModal from "../../components/FollowUpModal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 
 import LeadModal from "./LeadModal";
-import LeadTimelineModal from "./LeadTimelineModal";
 import LeadsBoard from "./LeadsBoard";
 import BulkUploadModal from "./BulkUploadModal/BulkUploadModal";
 
@@ -35,6 +35,9 @@ import useDebounce from "../../hooks/useDebouce";
 import "./Leads.css";
 
 export default function Leads() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [leads, setLeads] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -93,8 +96,6 @@ export default function Leads() {
     }
   }
 
-  // Tasks & test traffic for one lead
-  const [timelineLead, setTimelineLead] = useState(null);
 
   /* -----------------------------
       CONFIRM DIALOG
@@ -340,6 +341,14 @@ export default function Leads() {
       MODAL HELPERS
   ----------------------------- */
 
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setEditingLead(null);
+      setLeadModalOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   function openCreateLead() {
     setEditingLead(null);
     setLeadModalOpen(true);
@@ -365,6 +374,21 @@ export default function Leads() {
   ----------------------------- */
 
   const columns = LEAD_TABLE_COLUMNS.map((col) => {
+    if (col.key === "customerName") {
+      return {
+        ...col,
+        render: (row) => (
+          <Link
+            to={`/leads/${row.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="font-medium text-primary-600 hover:underline"
+          >
+            {row.customerName}
+          </Link>
+        ),
+      };
+    }
+
     if (col.key === "status") {
       return {
         ...col,
@@ -496,7 +520,7 @@ export default function Leads() {
       {view === "board" ? (
         <LeadsBoard
           refreshKey={refreshKey}
-          onOpenLead={setTimelineLead}
+          onOpenLead={(lead) => navigate(`/leads/${lead.id}`)}
           onEditLead={openEditLead}
         />
       ) : (
@@ -557,8 +581,17 @@ export default function Leads() {
                     />
                   </Button>
                 )}
-                 
-                {/* <Button
+                 <Button
+                  variant="ghost"
+                  size="sm"
+                  title="Update Follow-up"
+                  onClick={() =>
+                    openFollowUp(row)
+                  }
+                >
+                  <FileText color="gray" size={16} />
+                </Button>
+                <Button
                   variant="ghost"
                   size="sm"
                   title="Update Follow-up"
@@ -567,17 +600,15 @@ export default function Leads() {
                   }
                 >
                   <CalendarClock color="gray" size={16} />
-                </Button> */}
+                </Button>
 
                 <Button
                   variant="ghost"
                   size="sm"
-                  title="Tasks & Timeline"
-                  onClick={() =>
-                    setTimelineLead(row)
-                  }
+                  title="Open lead details"
+                  onClick={() => navigate(`/leads/${row.id}`)}
                 >
-                  <ClipboardList color="gray" size={16} />
+                  <ExternalLink color="gray" size={16} />
                 </Button>
 
                 <Button
@@ -638,12 +669,6 @@ export default function Leads() {
         onClose={closeFollowUpModal}
         entity={followUpTarget}
         onSave={handleSaveFollowUp}
-      />
-
-      <LeadTimelineModal
-        isOpen={Boolean(timelineLead)}
-        onClose={() => setTimelineLead(null)}
-        lead={timelineLead}
       />
 
       <ConfirmDialog

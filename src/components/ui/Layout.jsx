@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Navbar from './Navbar'
 import BottomNav from './BottomNav'
+import CommandPalette from '../CommandPalette'
 
 /**
  * Layout - the app shell. Desktop: Sidebar on the left. Mobile: BottomNav
@@ -21,6 +22,8 @@ export default function Layout() {
 
         <BottomNav />
       </div>
+
+      <CommandPalette />
     </div>
   )
 }

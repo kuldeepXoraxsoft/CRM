@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { sendMail, sendMailWithConfig } from "./Mailer.js";
 import { getBranding, getLogoRecord } from "../organizationService.js";
+import { digestToText } from "../../utils/taskDigest.js";
 
 const LOGO_CID = "company-logo";
 const LOGO_EXT = {
@@ -11,12 +12,6 @@ const LOGO_EXT = {
   "image/webp": "webp",
 };
 
-// Company name + logo come from the database (Settings > Organization).
-// .env values are only a fallback for installs that haven't set them yet.
-//
-// The logo is embedded in the email as an inline (CID) attachment so it
-// shows without needing a public URL. Gmail/Outlook don't render SVG, so
-// an SVG logo falls back to MAIL_LOGO_URL (use a PNG there).
 async function getEmailBranding() {
   const branding = await getBranding();
 
@@ -151,6 +146,37 @@ Temporary password: ${temporaryPassword}
 Sign in: ${loginUrl}
 
 Please sign in and change your password immediately to keep your account secure.`,
+  });
+};
+
+// Daily team task summary for a manager. `digest` comes from buildTeamDigest().
+export const sendManagerTaskDigestEmail = async ({
+  to,
+  departmentId = null,
+  managerName,
+  digest,
+  window,
+}) => {
+  const dateLabel = new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeZone: "Asia/Kolkata",
+  }).format(window.completedFrom);
+
+  const frontendUrl = process.env.FRONTEND_URL?.replace(/\/$/, "");
+
+  return deliver({
+    departmentId,
+    to,
+    template: "manager-task-digest.ejs",
+    data: {
+      managerName,
+      dateLabel,
+      digest,
+      tasksUrl: frontendUrl ? `${frontendUrl}/tasks?tab=team` : "",
+    },
+    subject: (brand) =>
+      `Team task summary (${dateLabel}) | ${brand}`,
+    text: () => digestToText({ managerName, dateLabel, digest }),
   });
 };
 

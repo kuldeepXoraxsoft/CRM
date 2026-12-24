@@ -11,6 +11,7 @@ import NotFound from "../pages/Errors/NotFound";
 import Dashboard from "../pages/Dashboard/Dashboard";
 import Account from "../pages/Accounts/Account";
 import Leads from "../pages/Leads/Leads";
+import LeadDetails from "../pages/Leads/LeadDetails";
 import Tasks from "../pages/Tasks/Tasks";
 import Employees from "../pages/Employee/Employee";
 import Teams from "../pages/Teams/Teams";
@@ -63,6 +64,10 @@ export default function AppRoutes() {
                     <Route
                         path="/leads"
                         element={<ProtectedRoute allowedRoles={STAFF}><Leads /></ProtectedRoute>}
+                    />
+                    <Route
+                        path="/leads/:id"
+                        element={<ProtectedRoute allowedRoles={STAFF}><LeadDetails /></ProtectedRoute>}
                     />
                     <Route
                         path="/tasks"

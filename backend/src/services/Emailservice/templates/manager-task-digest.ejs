@@ -1,0 +1,112 @@
+<%
+  const STATUS_STYLE = {
+    "Overdue":     "background:#fdecea;color:#b42318;",
+    "Pending":     "background:#fff4d6;color:#8a5a00;",
+    "In Progress": "background:#e6f0ff;color:#1d4ed8;",
+    "Completed":   "background:#e3f6e8;color:#157f3b;"
+  };
+  const th = "padding:8px 10px;font-size:12px;font-weight:bold;text-align:left;color:#555555;background:#f5f5f5;border-bottom:1px solid #dddddd;";
+  const td = "padding:9px 10px;font-size:13px;line-height:1.5;color:#222222;border-bottom:1px solid #eeeeee;vertical-align:top;";
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team task summary</title>
+</head>
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#222222;">
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:760px;">
+
+          <!-- Header -->
+          <tr>
+            <td style="padding:0 0 20px;border-bottom:1px solid #dddddd;">
+              <% if (logoUrl) { %>
+                <img src="<%= logoUrl %>" alt="<%= brandName %>" style="display:block;max-width:150px;max-height:48px;width:auto;height:auto;border:0;" />
+              <% } else { %>
+                <p style="margin:0;font-size:18px;font-weight:bold;color:#222222;"><%= brandName %></p>
+              <% } %>
+            </td>
+          </tr>
+
+          <!-- Intro + totals -->
+          <tr>
+            <td style="padding:24px 0 8px;">
+              <h1 style="margin:0 0 8px;font-size:20px;line-height:1.4;font-weight:bold;color:#222222;">Team task summary</h1>
+              <p style="margin:0;font-size:14px;line-height:1.7;color:#333333;">
+                Hi <%= managerName || "there" %>, here is how your team's tasks stand on <strong><%= dateLabel %></strong>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- One section per employee -->
+          <% digest.employees.forEach(function (employee) { if (!employee.tasks.length) { return; } %>
+          <tr>
+            <td style="padding:22px 0 0;">
+              <h2 style="margin:0 0 10px;font-size:16px;line-height:1.4;font-weight:bold;color:#222222;"><%= employee.name %></h2>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #dddddd;border-collapse:collapse;">
+                <tr>
+                  <th style="<%= th %>">Task</th>
+                  <th style="<%= th %>">Account / Lead</th>
+                  <th style="<%= th %>white-space:nowrap;">Created</th>
+                  <th style="<%= th %>">Status</th>
+                </tr>
+                <% employee.tasks.forEach(function (task) { %>
+                  <tr style="<%= task.bucket === 'overdue' ? 'background:#fffafa;' : '' %>">
+                    <td style="<%= td %>">
+                      <strong><%= task.title %></strong>
+                      <% if (task.isFollowUp) { %><span style="font-size:11px;color:#8a5a00;"> · Follow-up</span><% } %>
+                      <% if (task.description) { %><br /><span style="color:#555555;"><%= task.description %></span><% } %>
+                    </td>
+                    <td style="<%= td %>"><%= task.related %></td>
+                    <td style="<%= td %>white-space:nowrap;"><%= task.createdDate %></td>
+                    <td style="<%= td %>">
+                      <span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;white-space:nowrap;<%= STATUS_STYLE[task.status] %>"><%= task.status %></span>
+                    </td>
+                  </tr>
+                <% }); %>
+              </table>
+
+              <% if (employee.hiddenCount > 0) { %>
+                <p style="margin:8px 0 0;font-size:12px;color:#666666;">…and <%= employee.hiddenCount %> more. See all in the CRM.</p>
+              <% } %>
+            </td>
+          </tr>
+          <% }); %>
+
+          <!-- Link -->
+          <% if (tasksUrl) { %>
+          <tr>
+            <td style="padding:24px 0 0;">
+              <a href="<%= tasksUrl %>" style="display:inline-block;padding:10px 18px;background:#222222;color:#ffffff;font-size:14px;text-decoration:none;border-radius:4px;">Open team tasks</a>
+            </td>
+          </tr>
+          <% } %>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:24px 0 0;">
+              <p style="margin:0 0 12px;padding-top:16px;border-top:1px solid #dddddd;font-size:12px;line-height:1.6;color:#777777;">
+                Status: Completed = finished today. Overdue = still open and past its due date. Pending = open and not yet overdue (includes In Progress).
+              </p>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#777777;">
+                This is an automated email. Please do not reply to this message.<br />
+                &copy; <%= year %> <%= brandName %>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

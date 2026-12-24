@@ -32,7 +32,7 @@ function LeadCard({ lead, onOpen, onEdit, onMove, isDragging, onDragStart, onDra
           type="button"
           onClick={() => onOpen(lead)}
           className="min-w-0 text-left text-sm font-semibold text-ink hover:text-primary-600"
-          title="Open tasks & test traffic"
+          title="Open lead details"
         >
           <span className="line-clamp-2 break-words">{lead.customerName}</span>
         </button>

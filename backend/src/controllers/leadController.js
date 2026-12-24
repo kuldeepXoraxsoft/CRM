@@ -123,7 +123,7 @@ async function buildLeadData(
   } else if (body.cyvoraAM) {
 
     cyvoraAMId = await resolveCyvoraAMId(body.cyvoraAM, currentUser);
-  } else if (isCreate && currentUser.role === "employee") {
+  } else if (currentUser.role === "employee") {
 
     cyvoraAMId = currentUser.id;
   }
@@ -438,12 +438,6 @@ export const deleteLead = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Lead not found.");
   }
 
-  // Everyone in the department can see and edit a lead, but an employee may
-  // only delete the leads they own.
-  if (req.user.role === "employee" && existing.cyvoraAMId !== req.user.id) {
-    throw new ApiError(403, "You can only delete your own leads.");
-  }
-
   // Documents are cascade-deleted in the DB; remove their files from disk too
   // const storedFiles = await prisma.document.findMany({
   //   where: { leadId: existing.id },
@@ -506,7 +500,6 @@ export const updateLeadFollowUp = asyncHandler(async (req, res) => {
         previousDate: lead.followUpDate,      
         newDate: parsedDate,                 
         remark: remark.trim(),
-        createdById: req.user.id,
       },
     });
 
@@ -528,6 +521,45 @@ export const updateLeadFollowUp = asyncHandler(async (req, res) => {
   res.json(updated);
 });
 
+
+export const getLeadFollowUpHistory = asyncHandler(async (req, res) => {
+  const scope = await buildLeadAccountScopeWhere(req.user);
+
+  const lead = await prisma.lead.findFirst({
+    where: { id: req.params.id, ...scope },
+    select: { id: true },
+  });
+
+  if (!lead) throw new ApiError(404, "Lead not found.");
+
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+  const limit = 10;
+  const where = { leadId: lead.id };
+
+  const [data, total] = await prisma.$transaction([
+    prisma.followUpEntry.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.followUpEntry.count({ where }),
+  ]);
+
+  const totalPages = Math.ceil(total / limit);
+
+  res.json({
+    data,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1,
+    },
+  });
+});
 
 export const convertLeadToAccount = asyncHandler(async (req, res) => {
   const scope = await buildLeadAccountScopeWhere(req.user);

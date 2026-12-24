@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import {
   Users,
@@ -22,6 +21,7 @@ import Badge from "../../components/ui/Badge";
 import StatCard from "./Statcard";
 import RecentActivityWidget from "./Recentactivitywidget";
 import TeamTaskSummary from "./TeamTaskSummary";
+import FollowUpsDueWidget from "./FollowUpsDueWidget";
 import CalendarWidget from "../../components/calendar/CalendarWidget";
 import useTaskModals from "../../components/tasks/useTaskModals";
 import TaskBadges from "../../components/tasks/TaskBadges";
@@ -78,7 +78,7 @@ export default function Dashboard() {
   const [page, setPage] = useState(1);
   const [totalTasks, setTotalTasks] = useState(0);
 
-  // Refreshes task list, team summary and calendar.
+  // Refreshes task list, team summary, follow-ups due and calendar.
   const [refreshKey, setRefreshKey] = useState(0);
 
   const isLeader = can("ASSIGN_TASK");
@@ -320,6 +320,10 @@ export default function Dashboard() {
         />
 
       </div>
+
+      {/* FOLLOW-UPS DUE TODAY / OVERDUE (leads + live accounts) */}
+
+      <FollowUpsDueWidget refreshKey={refreshKey} />
 
       {/* TEAM TASK SUMMARY + TASK BOX */}
 

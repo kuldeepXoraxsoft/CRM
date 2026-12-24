@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
-import { Plus, ClipboardList, Users, Pencil, CheckCircle2, Circle, Building2, UserRound, PhoneCall, Download } from "lucide-react";
+import { Plus, ClipboardList, Users, Pencil, CheckCircle2, Circle, Building2, UserRound, PhoneCall } from "lucide-react";
 
 import { Button, Badge, Select } from "../../components/ui";
 import DataTable from "../../components/ui/DataTable";
@@ -17,7 +17,6 @@ import {
   isTaskOverdue,
 } from "../../data/Taskdata";
 import { toDateInputValue } from "../../utils/formateDate";
-import { downloadTaskWorkbook } from "../../utils/exportTasks";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/toastContext";
 
@@ -89,7 +88,6 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
   const [tasks, setTasks] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
-  const [isExporting, setIsExporting] = useState(false);
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -147,44 +145,6 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
       reload();
     } catch (err) {
       toast.error(err?.response?.data?.message || "Could not update the task.");
-    }
-  }
-
-  // Exports every task matching the current filters + search (not just this
-  // page), together with all of its updates/comments, as an Excel file.
-  async function handleExport() {
-    setIsExporting(true);
-
-    try {
-      const result = await tasksApi.export({
-        search,
-        status,
-        link,
-        type,
-        due,
-        assigneeId: scope === "team" ? assigneeId : "",
-        scope: scope === "mine" ? "mine" : "",
-      });
-
-      const exported = result.data || [];
-
-      if (exported.length === 0) {
-        toast.error("There are no tasks to export for the current filters.");
-        return;
-      }
-
-      const stamp = new Date().toISOString().slice(0, 10);
-      downloadTaskWorkbook(exported, `tasks-${scope === "mine" ? "my" : "team"}-${stamp}.xlsx`);
-
-      if (result.truncated) {
-        toast.error(`Exported the latest ${result.limit} tasks only. Narrow the filters to export the rest.`);
-      } else {
-        toast.success(`Exported ${exported.length} task${exported.length === 1 ? "" : "s"}.`);
-      }
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Could not export tasks.");
-    } finally {
-      setIsExporting(false);
     }
   }
 
@@ -294,22 +254,11 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
   return (
     <section className="mt-4 rounded-lg border border-border bg-surface">
       <div className="p-4">
-        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Select size="sm" placeholder="" options={STATUS_FILTERS} value={status} onChange={changeFilter(setStatus)} />
           <Select size="sm" placeholder="" options={TYPE_FILTERS} value={type} onChange={changeFilter(setType)} />
           <Select size="sm" placeholder="" options={LINK_FILTERS} value={link} onChange={changeFilter(setLink)} />
           <Select size="sm" placeholder="" options={DUE_FILTERS} value={due} onChange={changeFilter(setDue)} />
-          <Button
-            size="sm"
-            variant="outline"
-            loading={isExporting}
-            disabled={isLoading || pagination.total === 0}
-            leftIcon={<Download size={16} />}
-            title="Download the filtered tasks with all their updates as an Excel file"
-            onClick={handleExport}
-          >
-            Export
-          </Button>
         </div>
 
         <DataTable
@@ -361,13 +310,23 @@ function TaskTable({ scope, initialFilters, onNewTask, refreshSignal }) {
 
 export default function Tasks() {
   const { can } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const isLeader = can("ASSIGN_TASK");
   const [createKey, setCreateKey] = useState(0);
 
   // Header "New Task" button: its own form instance, then bump the tables.
   const { openCreate, modals } = useTaskModals({ onChanged: () => setCreateKey((key) => key + 1) });
+
+  // Arrive with ?new=task or ?new=followup (command palette) -> open the form once
+  useEffect(() => {
+    const requested = searchParams.get("new");
+    if (!requested) return;
+
+    openCreate(requested === "followup" ? "FOLLOW_UP" : "TASK");
+    setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const initialFilters = {
     status: searchParams.get("status") || "",

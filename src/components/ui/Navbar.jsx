@@ -5,6 +5,7 @@ import {
   LogOut,
   Key,
   Clock,
+  Search,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 // import { DarkMode, LightMode } from "@mui/icons-material";
@@ -13,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 
 import { Avatar } from "../ui";
 import NotificationBell from "../Notifications/NotificationBell";
+import { OPEN_PALETTE_EVENT } from "../CommandPalette";
 import { useAuth } from "../../context/AuthContext";
 import { useOrganization } from "../../context/OrganizationContext";
 import ConfirmDialog from "../ConfirmDialog";
@@ -153,6 +155,21 @@ useEffect(() => {
     </span>
   </div>
 </div>
+
+{/* Quick search (Ctrl+K) */}
+{currentUser?.role !== "superAdmin" && (
+  <button
+    type="button"
+    onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+    title="Search & quick actions (Ctrl+K)"
+    aria-label="Search and quick actions"
+    className="flex h-9 items-center gap-2 rounded-lg border border-border bg-canvas px-2.5 text-ink-muted hover:text-ink sm:px-3"
+  >
+    <Search size={16} />
+    <span className="hidden text-xs sm:inline">Search</span>
+    <kbd className="hidden rounded border border-border px-1 text-[10px] lg:inline">Ctrl K</kbd>
+  </button>
+)}
 
 {/* Notifications */}
 <NotificationBell />
